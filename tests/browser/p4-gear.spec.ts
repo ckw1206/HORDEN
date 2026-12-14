@@ -18,7 +18,9 @@ import { beginRunFromCamp, openCamp } from "./p2-flow";
  * implicit line at its new level (R-23.4's `itemStatEntries`). The saved profile is then read
  * back from IndexedDB, written to `artifacts/browser/P4-saved-gear.json`, and survives a reload.
  * A second test seeds the same robe and batch salvages it, cancel first (D-707).
- * Captures: `artifacts/browser/P4-armory.png`, `artifacts/browser/P4-batch-salvage.png`.
+ * The bag opens on its Weapons tab; the robe sits under Apparel, and Materials counts the marks.
+ * Captures: `artifacts/browser/P4-armory.png`, `artifacts/browser/P4-batch-salvage.png`,
+ * `artifacts/browser/P4-bag-materials.png`.
  */
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
@@ -208,6 +210,9 @@ test.describe("@P4-gear Armory and gear", () => {
     await expect(page.getByTestId("armory-class-mage")).toBeChecked();
     await expect(page.getByTestId("armory-slot-robe-empty")).toBeVisible();
     await expect(page.getByTestId("armory-count")).toHaveText(/^1 \/ \d+$/);
+    // `08` §16.2: the bag opens on Weapons; the robe sits under Apparel.
+    await expect(page.getByTestId("armory-tab-weapons")).toHaveAttribute("aria-selected", "true");
+    await page.getByTestId("armory-tab-apparel").click();
     await page.getByTestId("armory-item-1").click();
     const card = page.getByTestId("armory-card");
     await expect(card).toContainText("Ashweave Robe");
@@ -277,6 +282,15 @@ test.describe("@P4-gear Armory and gear", () => {
     await openCamp(page);
     await page.getByTestId("tab-armory").click();
     await expect(page.getByTestId("armory-count")).toHaveText(/^1 \/ \d+$/);
+
+    // `08` §16.2: the Materials tab counts the loose marks against their cap.
+    await page.getByTestId("armory-tab-materials").click();
+    await expect(page.getByTestId("armory-mat-marks-amount")).toHaveText("0 / 40");
+    await page.screenshot({ path: resolve(ARTIFACTS, "P4-bag-materials.png") });
+    // The Weapons tab holds no weapon here, so it has nothing to salvage.
+    await page.getByTestId("armory-tab-weapons").click();
+    await expect(page.getByTestId("armory-batch-salvage")).toBeDisabled();
+    await page.getByTestId("armory-tab-apparel").click();
 
     // `08` §16.2, D-707: the control names the count and asks before anything is salvaged.
     await expect(page.getByTestId("armory-batch-salvage-amount")).toContainText("1 item");

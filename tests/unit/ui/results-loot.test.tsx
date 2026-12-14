@@ -139,7 +139,7 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
       id: "loot-seals",
       value: "Seals earned: 3 Warden Seals, 1 Hardened Seals",
     });
-    expect(buildLootSettleLines(paid, "zh-Hant-TW")[0]!.value).toBe("獲得印記：3 守衛印, 1 墨鐵印");
+    expect(buildLootSettleLines(paid, "zh-Hant-TW")[0]!.value).toBe("獲得印章：3 守衛印, 1 墨鐵印");
     const wardenOnly = { ...SETTLE, seals: { warden: 2, hardened: 0 } };
     expect(buildLootSettleLines(wardenOnly)[0]!.value).toBe("Seals earned: 2 Warden Seals");
     const none = buildLootSettleLines({ ...SETTLE, seals: { warden: 0, hardened: 0 } });
@@ -150,10 +150,10 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
     const paid = { ...SETTLE, glyphs: { found: 2, dissolvedInk: 4 } };
     const rows = buildLootSettleLines(paid);
     expect(rows.slice(0, 2).map((r) => [r.id, r.value])).toEqual([
-      ["loot-glyphs", "Glyphs found: 2"],
-      ["loot-glyph-ink", "Loose glyphs full: dissolved into 4 Ink"],
+      ["loot-glyphs", "Marks found: 2"],
+      ["loot-glyph-ink", "Loose marks full: dissolved into 4 Folios"],
     ]);
-    expect(buildLootSettleLines(paid, "zh-Hant-TW")[0]!.value).toBe("獲得印文：2");
+    expect(buildLootSettleLines(paid, "zh-Hant-TW")[0]!.value).toBe("獲得印記：2");
     const none = buildLootSettleLines({ ...SETTLE, glyphs: { found: 0, dissolvedInk: 0 } });
     expect(none.map((r) => r.id)).not.toContain("loot-glyphs");
   });
@@ -171,7 +171,7 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
       mastery: { baseId: "windthread_longbow", victories: 5, rankReached: 1 },
     });
     expect(rank.find((r) => r.id === "loot-mastery")!.value).toBe(
-      "Windthread Longbow mastery rank 1: a Lv 1 Gale Volley glyph",
+      "Windthread Longbow mastery rank 1: a Lv 1 Gale Volley mark",
     );
     expect(buildLootSettleLines({ ...SETTLE }).map((r) => r.id)).not.toContain("loot-mastery");
   });

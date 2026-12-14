@@ -64,11 +64,15 @@ export type ArmoryDone =
       readonly sub: string;
     };
 
+/** `08` §16.2 — the inventory window's tabs: materials, weapons, apparel (every other slot). */
+export type ArmoryBagTab = "materials" | "weapons" | "apparel";
+
 export interface ArmoryState {
   readonly profile: ProfileReadModel;
   readonly classId: string;
   /** The uid the item card shows, or `null`. */
   readonly selectedUid: number | null;
+  readonly bagTab: ArmoryBagTab;
   readonly slotFilter: GearSlot | null;
   readonly rarityFilter: GearRarity | null;
   /** The affix index the next reroll replaces, or `null` until one is picked. */
@@ -83,6 +87,8 @@ export interface ArmoryState {
   readonly pending: boolean;
   selectClass(classId: string): void;
   selectItem(uid: number | null): void;
+  setBagTab(tab: ArmoryBagTab): void;
+  /** A slot also opens the tab that holds it. */
   setSlotFilter(slot: GearSlot | null): void;
   setRarityFilter(rarity: GearRarity | null): void;
   selectAffix(index: number | null): void;
@@ -204,6 +210,7 @@ export function createArmoryStore(
       profile,
       classId,
       selectedUid: null,
+      bagTab: "weapons",
       slotFilter: null,
       rarityFilter: null,
       rerollIndex: null,
@@ -223,7 +230,13 @@ export function createArmoryStore(
         });
       },
       selectItem: (uid) => set({ selectedUid: uid, rerollIndex: null, confirming: false }),
-      setSlotFilter: (slotFilter) => set({ slotFilter }),
+      setBagTab: (bagTab) => set({ bagTab, slotFilter: null, batchConfirming: false }),
+      setSlotFilter: (slotFilter) =>
+        set(
+          slotFilter === null
+            ? { slotFilter }
+            : { slotFilter, bagTab: slotFilter === "weapon" ? "weapons" : "apparel" },
+        ),
       setRarityFilter: (rarityFilter) => set({ rarityFilter }),
       selectAffix: (rerollIndex) => set({ rerollIndex }),
       askSalvage: () => set({ confirming: true }),

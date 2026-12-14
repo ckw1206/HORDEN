@@ -148,7 +148,7 @@ describe("loot toast (R-24.7, 08 §12, §16.4)", () => {
     });
     expect(lootToastText(one("lodestone"), HUD_STRINGS, "en-US")).toBe("+1 Lodestone");
     expect(lootToastText(one("mending_sigil"), HUD_STRINGS, "en-US")).toBe("+1 Mending Sigils");
-    expect(lootToastText(one("mending_sigil"), HUD_STRINGS, "zh-Hant-TW")).toBe("+1 修復印記");
+    expect(lootToastText(one("mending_sigil"), HUD_STRINGS, "zh-Hant-TW")).toBe("+1 修復符");
   });
 
   it("08 §16.4: shows at most LOOT_TOASTS_SHOWN toasts, newest last", () => {

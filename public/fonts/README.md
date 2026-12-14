@@ -33,7 +33,7 @@ f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34  Cinzel[wght].t
 SHA-256 of the served files:
 
 ```text
-7e9589ae44762d807a9b737cb5d9d47e3edd50a7b1050564ba2417a2b3c3f1a8  NotoSansTC-subset.woff2
+b6e96b7ac813056f97e31ea74972daf3d745197373f421d59b387207afe9d796  NotoSansTC-subset.woff2
 6fcf4d3d209f0cc395d04008fe1c07ba6c5d40198867fd10961e244b53045da2  Cinzel-Bold.woff2
 9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5  PixelifySans-wght.ttf
 768476aa712d4f5c3e18d3bce80f980a8bd3f72b7094d22ec5e768df3acfed61  Silkscreen-Bold.ttf

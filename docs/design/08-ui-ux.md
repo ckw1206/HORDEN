@@ -1347,12 +1347,15 @@ data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGEN
 
 ### 16.2 Armory
 
+The screen's displayed name is **Workshop** / **工坊** (D-708); `Armory` stays the code and rule name.
+
 | Region | Content | Interaction | Source |
 |---|---|---|---|
 | Class switcher | the three classes, the highlighted creature's class selected | `←`/`→` | `08` §5 creature highlight |
 | Paper doll | the class's slots (R-23.1): seven, or six for the Mage | select a slot | inventory domain |
-| Inventory grid | unequipped items, filterable by slot and rarity, sorted by rarity then drop order; count `n / INVENTORY_CAPACITY` | select an item | inventory domain |
-| Batch salvage | under the grid: the shown items except those upgraded, awakened or holding a glyph, Common and Rare only under All (D-707); the count and the summed refund (R-23.7) | always asks first, naming the count per rarity | `12` §16 |
+| Bag tabs | the inventory window's tabs (D-708): **Materials** (the loose marks as `n / GLYPH_CAPACITY` with the count in weapons, then Folios, Ember Shards, Aether Cores, Mending Sigils and the two seals), **Weapons** (the weapon slot) and **Apparel** (every other slot, with the Slot filter); it opens on Weapons, and selecting an empty doll slot opens that slot's tab | select a tab | inventory domain, R-23.41 |
+| Inventory grid | the selected tab's unequipped items, filterable by rarity (and by slot on Apparel), sorted by rarity then drop order; count `n / INVENTORY_CAPACITY` | select an item | inventory domain |
+| Batch salvage | under the grid of Weapons or Apparel: the shown items except those upgraded, awakened or holding a glyph, Common and Rare only under All (D-707); the count and the summed refund (R-23.7) | always asks first, naming the count per rarity | `12` §16 |
 | Item card | name in rarity colour (R-24.7), slot, class, weapon type, `+level`, the implicit and each affix with its current value, and the next level's values greyed; the next attempt's odds ("Always succeeds" below R-23.24's risk level, else success / no change / back to +0 / break); a broken item carries a "Broken" tag and the line "Broken: gives no stats until repaired" (R-23.26) | — | R-23.4, R-23.24, R-23.26 |
 | Actions | **Equip** / **Unequip**; **Upgrade** with its full cost in gold and materials (R-23.6); **Repair** with its Mending Sigil cost and the count held, shown only for a broken item (R-23.27); **Reroll** on a selected affix with its cost (R-23.20); **Salvage** with its yield (R-23.7) | each one profile write | `12` §16 |
 | Materials bar | Gold, Ember Shards, Aether Cores, Mending Sigils | read-only | D1 `goldBalance`, inventory domain |

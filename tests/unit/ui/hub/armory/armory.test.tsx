@@ -182,23 +182,81 @@ describe("inventory list (R-23.8, R-23.2)", () => {
   });
 
   it("08 §16.2: sorts by rarity, best first, then drop order, and filters by slot and rarity", () => {
-    const view = buildArmoryView(state());
-    expect(view.inventory.map((chip) => chip.rarity)).toEqual(["ultimate", "epic", "common"]);
-    const gloves = buildArmoryView(state({ slotFilter: "gloves" } as never));
+    const apparel = buildArmoryView(state({ bagTab: "apparel" } as never));
+    expect(apparel.inventory.map((chip) => chip.rarity)).toEqual(["ultimate", "common"]);
+    const gloves = buildArmoryView(state({ bagTab: "apparel", slotFilter: "gloves" } as never));
     expect(gloves.inventory.map((chip) => chip.uid)).toEqual([3]);
     const epic = buildArmoryView(state({ rarityFilter: "epic" } as never));
     expect(epic.inventory.map((chip) => chip.uid)).toEqual([2]);
   });
 
+  it("08 §16.2: the tabs split the bag into materials, weapons and apparel", () => {
+    const view = buildArmoryView(state());
+    expect(view.bagTabs.map((tab) => [tab.label, tab.selected])).toEqual([
+      ["Materials", false],
+      ["Weapons", true],
+      ["Apparel", false],
+    ]);
+    expect(view.inventory.map((chip) => chip.uid)).toEqual([2]);
+    expect(view.slotNext).toBe("weapon");
+    const apparel = buildArmoryView(state({ bagTab: "apparel" } as never));
+    expect(apparel.slotNext).toBe("hat");
+    expect(apparel.batch.uids).toEqual([3]);
+    const ui = render(apparel);
+    expect(ui.byId("armory-tab-apparel").props["aria-selected"]).toBe(true);
+    expect(ui.has("armory-filter-slot")).toBe(true);
+    expect(render(view).has("armory-filter-slot")).toBe(false);
+    const onBagTab = vi.fn();
+    (
+      render(view, { ...NO_ACTIONS, onBagTab }).byId("armory-tab-materials").props[
+        "onClick"
+      ] as () => void
+    )();
+    expect(onBagTab).toHaveBeenCalledWith("materials");
+    const zh = buildArmoryView(state(), "zh-Hant-TW");
+    expect(zh.bagTabs.map((tab) => tab.label)).toEqual(["材料", "武器", "服飾"]);
+  });
+
+  it("R-23.41: the Materials tab counts the loose marks against their cap, then each material", () => {
+    const profile = gearProfile(sampleItems(), {
+      shards: 7,
+      ink: 9,
+      glyphs: [null, 1].map((socketedIn, i): GlyphRecord => ({
+        uid: i + 1,
+        trait: "damagePct",
+        level: 1,
+        sub: "critChance",
+        rerolls: 0,
+        socketedIn,
+      })),
+    });
+    const view = buildArmoryView(state({ bagTab: "materials", profile } as never));
+    expect(view.inventory).toEqual([]);
+    expect(view.materialRows.slice(0, 3).map((row) => [row.name, row.amount])).toEqual([
+      ["Loose marks", "1 / 40"],
+      ["Folios", "9"],
+      ["Ember Shards", "7"],
+    ]);
+    expect(view.marksNote).toContain("1 sit in weapons");
+    const ui = render(view);
+    expect(ui.text("armory-mat-marks-amount")).toBe("1 / 40");
+    expect(ui.has("armory-list")).toBe(false);
+    expect(ui.has("armory-batch-salvage")).toBe(false);
+    const zh = buildArmoryView(state({ bagTab: "materials", profile } as never), "zh-Hant-TW");
+    expect(zh.materialRows[0]).toMatchObject({ name: "未鑲嵌的印記", amount: "1 / 40" });
+    expect(zh.materialRows[1]?.name).toBe("卷宗");
+  });
+
   it("R-23.2, R-24.7: every item shows its rarity as a word as well as the colour key", () => {
-    const ui = render(buildArmoryView(state()));
-    for (const uid of [2, 3, 4]) {
+    const ui = render(buildArmoryView(state({ bagTab: "apparel" } as never)));
+    for (const uid of [3, 4]) {
       const cell = ui.byId(`armory-item-${uid}`);
       expect(cell.props["data-rarity"]).toBeTypeOf("string");
-      expect(textOf(cell)).toMatch(/Common|Epic|Ultimate/);
+      expect(textOf(cell)).toMatch(/Common|Ultimate/);
     }
     expect(ui.text("armory-item-4")).toContain("Ultimate");
-    const zh = render(buildArmoryView(state(), "zh-Hant-TW"));
+    expect(render(buildArmoryView(state())).text("armory-item-2")).toContain("Epic");
+    const zh = render(buildArmoryView(state({ bagTab: "apparel" } as never), "zh-Hant-TW"));
     expect(zh.text("armory-item-4")).toContain("至臻");
   });
 });
@@ -450,7 +508,7 @@ describe("glyphs (R-23.40, R-23.41)", () => {
       state({ profile: gearProfile([bow(), itemRecord(2)]), selectedUid: 1 }),
     );
     expect(view.card!.glyphs).toMatchObject({
-      heading: "Glyphs · 0 of 1 sockets",
+      heading: "Marks · 0 of 1 sockets",
       socketed: [],
       loose: [],
     });
@@ -467,15 +525,15 @@ describe("glyphs (R-23.40, R-23.41)", () => {
       ink: 3,
     });
     const panel = buildArmoryView(state({ profile, selectedUid: 1 })).card!.glyphs!;
-    expect(panel.heading).toBe("Glyphs · 1 of 1 sockets");
+    expect(panel.heading).toBe("Marks · 1 of 1 sockets");
     expect(panel.socketed.map((g) => [g.uid, g.name, g.place.label])).toEqual([
-      [1, "Damage glyph · Lv 2", "Remove"],
+      [1, "Damage mark · Lv 2", "Remove"],
     ]);
     expect(panel.lines.map((line) => line.id)).toEqual(["glyph-critChance", "glyph-damagePct"]);
     expect(panel.loose[0]!.place).toMatchObject({ enabled: false, reason: "No free socket" });
     expect(panel.loose[0]!.fuse).toMatchObject({
       enabled: false,
-      reason: "Needs another loose glyph of the same trait and level",
+      reason: "Needs another loose mark of the same trait and level",
     });
     expect(panel.loose[0]!.reroll.enabled).toBe(false);
   });
@@ -484,8 +542,8 @@ describe("glyphs (R-23.40, R-23.41)", () => {
     const profile = gearProfile([bow()], { glyphs: [glyph(1), glyph(2)], ink: 10 });
     const view = buildArmoryView(state({ profile, selectedUid: 1 }));
     const row = view.card!.glyphs!.loose[0]!;
-    expect(row.fuse).toMatchObject({ enabled: true, amountText: "4 Ink" });
-    expect(row.reroll).toMatchObject({ enabled: true, amountText: "6 Ink" });
+    expect(row.fuse).toMatchObject({ enabled: true, amountText: "4 Folios" });
+    expect(row.reroll).toMatchObject({ enabled: true, amountText: "6 Folios" });
     expect(view.ink).toBe("10");
     const ui = render(view, NO_ACTIONS);
     expect(ui.byId("armory-ink")).toBeDefined();
@@ -516,7 +574,7 @@ describe("glyphs (R-23.40, R-23.41)", () => {
         .glyphs!.mastery;
     expect(panelOf({})).toEqual([
       "Mastery · rank 0 of 5 · 0 victories",
-      "At 5 victories: a Lv 1 Gale Volley glyph",
+      "At 5 victories: a Lv 1 Gale Volley mark",
     ]);
     expect(panelOf({ windthread_longbow: 30 })[0]).toBe("Mastery · rank 3 of 5 · 30 victories");
     expect(panelOf({ windthread_longbow: 80 })).toEqual([
@@ -536,7 +594,7 @@ describe("glyphs (R-23.40, R-23.41)", () => {
       glyphs: [glyph(1, { trait: "gale_volley", level: 2 })],
     });
     const onBow = buildArmoryView(state({ profile, selectedUid: 1 })).card!.glyphs!.loose[0]!;
-    expect(onBow.name).toBe("Gale Volley glyph · Lv 2");
+    expect(onBow.name).toBe("Gale Volley mark · Lv 2");
     expect(onBow.place.enabled).toBe(true);
     const onSword = buildArmoryView(state({ profile, selectedUid: 2 })).card!.glyphs!.loose[0]!;
     expect(onSword.place).toMatchObject({
@@ -663,24 +721,25 @@ describe("batch salvage (08 §16.2, R-23.7)", () => {
     );
   }
 
+  /** `08` §16.2 — batch salvage takes the shown tab; these items are apparel unless named. */
+  const apparel = (over: object = {}) =>
+    state({ profile: batchProfile(), bagTab: "apparel", ...over } as never);
+
   it("under All it takes unequipped Common and Rare items, keeping upgraded, awakened and glyph-holding ones", () => {
-    const view = buildArmoryView(state({ profile: batchProfile() }));
+    const view = buildArmoryView(apparel());
     expect(view.batch.uids).toEqual([5, 3]);
     expect(view.batch.enabled).toBe(true);
   });
 
   it("a chosen Epic or Ultimate filter takes that rarity, and a slot filter narrows it", () => {
-    const epic = buildArmoryView(state({ profile: batchProfile(), rarityFilter: "epic" } as never));
+    const epic = buildArmoryView(apparel({ bagTab: "weapons", rarityFilter: "epic" }));
     expect(epic.batch.uids).toEqual([2]);
-    const ultimate = buildArmoryView(
-      state({ profile: batchProfile(), rarityFilter: "ultimate" } as never),
-    );
+    const ultimate = buildArmoryView(apparel({ rarityFilter: "ultimate" }));
     expect(ultimate.batch.uids).toEqual([4]);
-    const weapons = buildArmoryView(
-      state({ profile: batchProfile(), slotFilter: "weapon" } as never),
-    );
+    const weapons = buildArmoryView(apparel({ bagTab: "weapons" }));
     expect(weapons.batch.uids).toEqual([]);
-    expect(weapons.batch).toMatchObject({
+    const hats = buildArmoryView(apparel({ slotFilter: "hat" }));
+    expect(hats.batch).toMatchObject({
       enabled: false,
       reason: "Nothing to salvage under these filters",
       amountText: null,
@@ -689,7 +748,7 @@ describe("batch salvage (08 §16.2, R-23.7)", () => {
 
   it("R-23.7: the control shows the count and the summed refund", () => {
     const profile = batchProfile();
-    const view = buildArmoryView(state({ profile }));
+    const view = buildArmoryView(state({ profile, bagTab: "apparel" } as never));
     const items = profile.inventory.items.filter((item) => item.uid === 3 || item.uid === 5);
     const sum = { ember_shard: 0, aether_core: 0, gold: 0 };
     for (const item of items) {
@@ -702,8 +761,8 @@ describe("batch salvage (08 §16.2, R-23.7)", () => {
   });
 
   it("it always asks first: the dialog lists each rarity, its safe choice cancels and its danger choice salvages the list", () => {
-    expect(buildArmoryView(state({ profile: batchProfile() })).batch.confirmMessage).toBeNull();
-    const view = buildArmoryView({ ...state({ profile: batchProfile() }), batchConfirming: true });
+    expect(buildArmoryView(apparel()).batch.confirmMessage).toBeNull();
+    const view = buildArmoryView({ ...apparel(), batchConfirming: true });
     expect(view.batch.confirmMessage).toContain("1 Common and 1 Rare");
     const onBatchSalvage = vi.fn();
     const onCancel = vi.fn();
@@ -725,7 +784,7 @@ describe("batch salvage (08 §16.2, R-23.7)", () => {
   });
 
   it("zh-Hant-TW names it 批次分解", () => {
-    const view = buildArmoryView(state({ profile: batchProfile() }), "zh-Hant-TW");
+    const view = buildArmoryView(apparel(), "zh-Hant-TW");
     expect(view.batch.label).toBe("批次分解");
     expect(view.batch.amountText).toContain("2 件");
   });
@@ -783,6 +842,19 @@ describe("armory store (R-23.1, R-23.6, R-23.7, R-23.20)", () => {
     );
     return { store, holder };
   }
+
+  it("08 §16.2: the bag opens on Weapons; a tab clears the slot filter, and a slot opens its tab", () => {
+    const { store } = rig();
+    expect(store.getState().bagTab).toBe("weapons");
+    store.getState().setSlotFilter("gloves");
+    expect(store.getState()).toMatchObject({ bagTab: "apparel", slotFilter: "gloves" });
+    store.getState().setBagTab("materials");
+    expect(store.getState()).toMatchObject({ bagTab: "materials", slotFilter: null });
+    store.getState().setSlotFilter("weapon");
+    expect(store.getState().bagTab).toBe("weapons");
+    store.getState().setSlotFilter(null);
+    expect(store.getState().bagTab).toBe("weapons");
+  });
 
   it("R-23.1: equip puts the item in its slot, unequip returns it, and the profile is re-read", async () => {
     const { store, holder } = rig();
@@ -917,13 +989,13 @@ describe("UI v3 drawn states (08 §16.2)", () => {
   });
 
   it("08 §16.2: a selected slot's tile is pressed, and no other tile is", () => {
-    const ui = render(buildArmoryView(state({ selectedUid: 1 })));
+    const ui = render(buildArmoryView(state({ selectedUid: 1, bagTab: "apparel" } as never)));
     expect(ui.byId("armory-slot-weapon-item").props["aria-pressed"]).toBe(true);
     expect(ui.byId("armory-item-3").props["aria-pressed"]).toBe(false);
   });
 
   it("08 §16.2: a selected inventory item is pressed and the card opens on it", () => {
-    const ui = render(buildArmoryView(state({ selectedUid: 3 })));
+    const ui = render(buildArmoryView(state({ selectedUid: 3, bagTab: "apparel" } as never)));
     expect(ui.byId("armory-item-3").props["aria-pressed"]).toBe(true);
     expect(ui.byId("armory-card").props["data-uid"]).toBe(3);
     expect(ui.has("armory-no-selection")).toBe(false);
@@ -932,12 +1004,13 @@ describe("UI v3 drawn states (08 §16.2)", () => {
 
   it("08 §16.2: another class's item is marked at 70% with its class letter; the class's own and universal items are not", () => {
     const view = buildArmoryView(state());
-    const byUid = (uid: number) => view.inventory.find((chip) => chip.uid === uid)!;
+    const apparel = buildArmoryView(state({ bagTab: "apparel" } as never));
+    const byUid = (uid: number) =>
+      [...view.inventory, ...apparel.inventory].find((chip) => chip.uid === uid)!;
     expect(byUid(2).otherClassLetter).toBe(classOf("warrior"));
     expect(byUid(3).otherClassLetter).toBeNull();
-    const ui = render(view);
-    expect(ui.byId("armory-item-2").props["data-other-class"]).toBe("true");
-    expect(ui.byId("armory-item-3").props["data-other-class"]).toBeUndefined();
+    expect(render(view).byId("armory-item-2").props["data-other-class"]).toBe("true");
+    expect(render(apparel).byId("armory-item-3").props["data-other-class"]).toBeUndefined();
     const warrior = buildArmoryView(state({ classId: "warrior" }));
     expect(warrior.inventory.find((chip) => chip.uid === 2)?.otherClassLetter).toBeNull();
   });
@@ -959,10 +1032,10 @@ describe("UI v3 drawn states (08 §16.2)", () => {
     ]);
   });
 
-  it("08 §16.2: the rarity chips and the Slot filter button call back; Slot cycles All, each slot, All", () => {
+  it("08 §16.2: the rarity chips and the Slot filter button call back; on Apparel, Slot cycles All, each apparel slot, All", () => {
     const onRarityFilter = vi.fn();
     const onSlotFilter = vi.fn();
-    const view = buildArmoryView(state());
+    const view = buildArmoryView(state({ bagTab: "apparel" } as never));
     const ui = render(view, { ...NO_ACTIONS, onRarityFilter, onSlotFilter });
     (ui.byId("armory-filter-rarity-epic").props["onClick"] as () => void)();
     (ui.byId("armory-filter-rarity-all").props["onClick"] as () => void)();
@@ -971,11 +1044,11 @@ describe("UI v3 drawn states (08 §16.2)", () => {
     expect(ui.byId("armory-filter-slot").type).toBe("button");
     (ui.byId("armory-filter-slot").props["onClick"] as () => void)();
     expect(onSlotFilter).toHaveBeenCalledWith(view.slotNext);
-    expect(view.slotNext).toBe("weapon");
-    const gloves = buildArmoryView(state({ slotFilter: "gloves" } as never));
+    expect(view.slotNext).toBe("hat");
+    const gloves = buildArmoryView(state({ bagTab: "apparel", slotFilter: "gloves" } as never));
     expect(gloves.slotFilterText).toBe("Slot: Gloves");
     expect(gloves.slotNext).toBe("earring");
-    const last = buildArmoryView(state({ slotFilter: "necklace" } as never));
+    const last = buildArmoryView(state({ bagTab: "apparel", slotFilter: "necklace" } as never));
     expect(last.slotNext).toBeNull();
   });
 

@@ -310,7 +310,11 @@ nodes and stat labels `21` §3, gear, affixes, rarities and materials `20` §2 a
 | inventory | 背包 | |
 | rarity tiers | 普通 / 稀有 / 史詩 / 至臻 | 至臻 so the top tier never reads as 終極技 (§2.5 Q4) |
 | Characters (hub tab and its window heading; replaces 圖鑑 and 生物圖鑑) | 角色 | progress line 「n / N 個角色」 (D-590); the Camp roster label stays 生物 |
-| Armory (hub tab) | 軍械庫 | |
+| Workshop (hub tab; the Armory screen, D-708) | 工坊 | |
+| mark (glyph, R-23.40) | 印記 | socket 鑲嵌, remove 取下, fuse 合成, reroll sub-trait 重鑄次屬性, loose 未鑲嵌 (D-708) |
+| Folios (ink, R-23.41) | 卷宗 | (D-708) |
+| Mending Sigil | 修復符 | was 修復印記; 印記 now names a mark (D-708) |
+| bag tabs: Materials / Weapons / Apparel | 材料 / 武器 / 服飾 | (D-708) |
 | Skill Tree (hub tab) | 技能樹 | |
 | No effect for the {class} | 對{class}無效果 | a crit line or upgrade a class's crit ceiling voids (`01` R-20.12); 無效果 as in the Settings bloom help |
 | dash / blink / leap (dash styles) | 衝刺 / 閃現 / 躍擊 | the Archer dashes, the Mage blinks, the Warrior leaps (`01` R-21.2); the HUD dash pips and the hub detail tile's value read the class's own word, the controls row lists all three |

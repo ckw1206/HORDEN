@@ -261,6 +261,7 @@ test.describe("@P4-gear upgrade risk", () => {
     await page.getByTestId("tab-armory").click();
     await expect(page.getByTestId("armory")).toBeVisible();
     await expect(page.getByTestId("armory-sigils")).toContainText("1");
+    await page.getByTestId("armory-tab-apparel").click();
     await page.getByTestId(`armory-item-${UID}`).click();
     await awaitForgeLoaded(page);
 
@@ -329,6 +330,7 @@ test.describe("@P4-gear upgrade risk", () => {
     await openCamp(page);
     await page.getByTestId("tab-armory").click();
     await expect(page.getByTestId("armory")).toBeVisible();
+    await page.getByTestId("armory-tab-apparel").click();
     await page.getByTestId(`armory-item-${UID}`).click();
     await awaitForgeLoaded(page);
 

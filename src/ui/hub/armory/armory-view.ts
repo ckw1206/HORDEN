@@ -53,7 +53,7 @@ import {
   upgradeCostOf,
   type Amounts,
 } from "./armory-model";
-import type { ArmoryDone, ArmoryState } from "./armory-store";
+import type { ArmoryBagTab, ArmoryDone, ArmoryState } from "./armory-store";
 import { armoryStrings, type ArmoryStrings } from "./armory-strings";
 
 /** One item as a list row or a doll cell shows it. */
@@ -191,6 +191,22 @@ export interface ArmoryView {
     readonly selected: boolean;
   }[];
   readonly slots: readonly ArmorySlotView[];
+  /** `08` §16.2 — the inventory window's tabs, in order. */
+  readonly bagTabs: readonly {
+    readonly id: ArmoryBagTab;
+    readonly label: string;
+    readonly selected: boolean;
+  }[];
+  readonly bagTab: ArmoryBagTab;
+  /** The Materials tab: each material held, the loose marks first against their cap. */
+  readonly materialRows: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly amount: string;
+    readonly shape: "gold" | "diamond" | "round" | "ink";
+  }[];
+  /** `R-23.41` — the loose-mark cap, and how many marks sit in weapons. */
+  readonly marksNote: string;
   readonly inventory: readonly ArmoryChip[];
   readonly batch: ArmoryBatchView;
   /** `n / INVENTORY_CAPACITY`. */
@@ -746,7 +762,7 @@ export function buildArmoryView(
     | "rerollIndex"
     | "confirming"
   > &
-    Partial<Pick<ArmoryState, "batchConfirming">>,
+    Partial<Pick<ArmoryState, "batchConfirming" | "bagTab">>,
   locale: Locale = DEFAULT_LOCALE,
 ): ArmoryView {
   const t = armoryStrings(locale);
@@ -769,10 +785,15 @@ export function buildArmoryView(
     for (const uid of Object.values(set)) held.add(uid);
   }
   const unequipped = profile.inventory.items.filter((item) => !held.has(item.uid));
+  const bagTab = state.bagTab ?? "weapons";
+  // `08` §16.2: the Weapons tab holds the weapon slot, Apparel every other slot.
+  const tabSlots = GEAR_SLOTS.filter((slot) => (slot === "weapon") === (bagTab === "weapons"));
   const shown = unequipped
     .filter((item) => {
+      if (bagTab === "materials") return false;
       if (state.rarityFilter !== null && item.rarity !== state.rarityFilter) return false;
-      return state.slotFilter === null || baseItemById(item.baseId)?.slot === state.slotFilter;
+      const slot = baseItemById(item.baseId)?.slot;
+      return slot !== undefined && tabSlots.includes(slot) && (state.slotFilter ?? slot) === slot;
     })
     // `08` §16.2: rarity first (best first), then drop order (ascending uid).
     .sort(
@@ -788,6 +809,21 @@ export function buildArmoryView(
       selected: def.id === classId,
     })),
     slots,
+    bagTabs: (["materials", "weapons", "apparel"] as const).map((id) => ({
+      id,
+      label: { materials: t.materials, weapons: t.tabWeapons, apparel: t.tabApparel }[id],
+      selected: id === bagTab,
+    })),
+    bagTab,
+    materialRows: materialRowsOf(profile, locale),
+    marksNote: fill(t.marksNote, {
+      cap: formatNumber(GLYPH_CAPACITY, locale),
+      socketed: formatNumber(
+        profile.inventory.glyphs.filter((glyph) => glyph.socketedIn !== null).length,
+        locale,
+      ),
+      ink: gearStrings(locale).ink,
+    }),
     inventory,
     batch: batchOf(shown, profile, state, t, locale),
     countText: `${formatNumber(unequipped.length, locale)} / ${formatNumber(INVENTORY_CAPACITY, locale)}`,
@@ -797,8 +833,8 @@ export function buildArmoryView(
     }`,
     slotNext:
       state.slotFilter === null
-        ? (GEAR_SLOTS[0] ?? null)
-        : (GEAR_SLOTS[GEAR_SLOTS.indexOf(state.slotFilter) + 1] ?? null),
+        ? (tabSlots[0] ?? null)
+        : (tabSlots[tabSlots.indexOf(state.slotFilter) + 1] ?? null),
     slotOptions: [
       { id: FILTER_ALL, label: t.filterAll },
       ...GEAR_SLOTS.map((slot) => ({ id: slot, label: t[`slot_${slot}`] })),
@@ -820,6 +856,24 @@ export function buildArmoryView(
     ink: formatNumber(profile.inventory.ink, locale),
     card: selected === undefined ? null : cardOf(selected, profile, state, t, locale),
   };
+}
+
+/** `08` §16.2 — the Materials tab's rows: loose marks against their cap, then each material. */
+function materialRowsOf(profile: ProfileReadModel, locale: Locale): ArmoryView["materialRows"] {
+  const t = armoryStrings(locale);
+  const g = gearStrings(locale);
+  const inv = profile.inventory;
+  const n = (value: number): string => formatNumber(value, locale);
+  const loose = inv.glyphs.filter((glyph) => glyph.socketedIn === null).length;
+  return [
+    { id: "marks", name: t.marks, amount: `${n(loose)} / ${n(GLYPH_CAPACITY)}`, shape: "ink" },
+    { id: "ink", name: g.ink, amount: n(inv.ink), shape: "ink" },
+    { id: "shards", name: g.emberShards, amount: n(inv.emberShards), shape: "diamond" },
+    { id: "cores", name: g.aetherCores, amount: n(inv.aetherCores), shape: "round" },
+    { id: "sigils", name: t.sigils, amount: n(inv.mendingSigils), shape: "round" },
+    { id: "warden-seals", name: g.wardenSeals, amount: n(inv.wardenSeals), shape: "round" },
+    { id: "hardened-seals", name: g.hardenedSeals, amount: n(inv.hardenedSeals), shape: "round" },
+  ];
 }
 
 /** The toast sentence of each committed action, looked up by the action's kind (NS-1). */

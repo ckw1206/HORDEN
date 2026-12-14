@@ -62,7 +62,7 @@ export const ARMORY_CSS = `
 .hz-v2 .hz-armory-rarity[data-rarity="rare"]{background:var(--hz-rarity-rare)}
 .hz-v2 .hz-armory-rarity[data-rarity="epic"]{background:var(--hz-rarity-epic)}
 .hz-v2 .hz-armory-rarity[data-rarity="ultimate"]{background:var(--hz-rarity-ultimate)}
-.hz-v2 .hz-armory-count{font-variant-numeric:tabular-nums}
+.hz-v2 .hz-armory-count{margin-left:auto;font-variant-numeric:tabular-nums}
 .hz-v2 .hz-armory-count[data-over="true"]{font-weight:800}
 .hz-v2 .hz-armory-card{display:flex;flex-direction:column;gap:var(--hz-space-2)}
 .hz-v2 .hz-armory-card-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--hz-space-2);padding:var(--hz-space-2) var(--hz-space-3);color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);font:700 var(--hz-fs-20)/1.2 var(--hz-font-ui)}
@@ -92,6 +92,13 @@ export const ARMORY_CSS = `
 .hz-v2 .hz-armory-glyph{display:flex;flex-direction:column;gap:2px;padding:var(--hz-space-2);background:var(--hz-cream);border:2px solid var(--hz-ink)}
 .hz-v2 .hz-armory-glyph-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--hz-space-1);margin-top:var(--hz-space-1)}
 .hz-v2 .hz-armory-glyph-actions .hz-btn{white-space:normal;min-height:44px}
+.hz-v2 .hz-armory-inventory>.hz-window-bar{padding-block:0;padding-left:0}
+.hz-v2 .hz-armory-tabs{display:flex;align-self:stretch}
+.hz-v2 .hz-armory-tab{min-height:44px;padding:0 var(--hz-space-4);font-family:var(--hz-font-ui);font-size:var(--hz-fs-13);color:var(--hz-ink);background:transparent;border:0;border-right:3px solid var(--hz-ink);cursor:pointer}
+.hz-v2 .hz-armory-tab[aria-selected="true"]{background:var(--hz-cream)}
+.hz-v2 .hz-armory-tab:focus-visible{outline:3px solid var(--hz-go);outline-offset:-3px}
+.hz-v2 .hz-armory-mats{display:grid;gap:var(--hz-space-1);margin:0;padding:0;list-style:none}
+.hz-v2 .hz-armory-mats li{display:flex;align-items:center;justify-content:space-between;gap:var(--hz-space-2);min-height:44px}
 .hz-v2 .hz-armory-batch{display:flex;flex-direction:column;gap:var(--hz-space-1);margin-top:var(--hz-space-3)}
 .hz-v2 .hz-armory-notice{display:flex;justify-content:center;min-height:44px;margin-top:var(--hz-space-3)}
 @media (max-width:1100px){.hz-v2 .hz-armory-chip[data-shape="ink"] i{background:var(--hz-ink);border-radius:50% 50% 50% 0}
