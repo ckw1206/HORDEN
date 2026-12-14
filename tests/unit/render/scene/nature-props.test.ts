@@ -22,9 +22,11 @@ import {
   PROP_DECOR_SPREAD_M,
   PROP_OBSTACLE_ID_PREFIX,
   decorPropInstances,
+  inClearing,
   requireMap,
   requireRegion,
   solidPropInstances,
+  vigilRegionKey,
 } from "@/content/maps";
 import { createNatureProps, mergedGeometry } from "@/render/scene/nature-props";
 import { createOutlineMaterial, createGradientMap, createToonMaterial } from "@/render/scene/toon";
@@ -210,6 +212,34 @@ describe("createNatureProps", () => {
         }
       }
       expect(generated, "the comparison is not vacuous").toBeGreaterThan(0);
+      nature.dispose();
+    }
+  });
+
+  it("D-706: the Vigil arena draws no prop inside its clearings, and every other prop as before", async () => {
+    for (const mapId of [VERDANT, ASHEN]) {
+      const { root, nature } = setup("/", fromDisk);
+      nature.setMap(mapId);
+      await settle();
+      const meshes = root.children as InstancedMesh[];
+      const counts = () => meshes.map((m) => m.count);
+      nature.setRegion(requireRegion(requireMap(mapId).regionOrder[0]!));
+      nature.update(0, 0);
+      const before = counts();
+      const vigil = requireRegion(vigilRegionKey(mapId));
+      nature.setRegion(vigil);
+      nature.update(0, 1000);
+      nature.update(0, 0);
+      const after = counts();
+      let dropped = 0;
+      meshes.forEach((mesh, k) => {
+        const a = mesh.instanceMatrix.array;
+        for (let j = 0; j < mesh.count; j += 1) {
+          expect(inClearing(vigil.clearings, a[j * 16 + 12]!, a[j * 16 + 14]!)).toBe(false);
+        }
+        dropped += before[k]! - after[k]!;
+      });
+      expect(dropped, "the clearing is not vacuous").toBeGreaterThan(0);
       nature.dispose();
     }
   });

@@ -3,7 +3,8 @@
  *
  * It draws one region's floor, platforms, ramps, obstacles and walls (the entries of
  * `buildColliderSet`, one box each, with an ink outline hull), the hazard patches, the portal
- * and its charge ring, and the boss telegraph circles. The region follows the snapshot's
+ * and its charge ring, and the boss telegraph circles. A defense frame draws the cleared Vigil of
+ * Solenne copy of region 1 (D-706) with Solenne, her floor, her field marks and the gate portals. The region follows the snapshot's
  * `regionIndex`: a change tears the region's meshes down and builds the next region's, once,
  * never per frame. `update` allocates nothing. The shared body and outline materials belong to
  * the caller; everything else the world creates, it disposes.
@@ -12,7 +13,7 @@
  * imports the world), so the floor's size and noise come in through {@link FloorStyle}.
  */
 
-import { decodeTerrain, type TerrainGrid } from "@/core/math";
+import { decodeTerrain, sampleTerrain, type TerrainGrid } from "@/core/math";
 import {
   Group,
   Mesh,
@@ -21,7 +22,7 @@ import {
   type MeshToonMaterial,
   type PlaneGeometry,
 } from "three";
-import { DEFAULT_MAP_ID, requireMap, requireRegion } from "@/content/maps";
+import { DEFAULT_MAP_ID, requireMap, requireRegion, vigilRegionKey } from "@/content/maps";
 import type { ColliderEntry, RegionDef } from "@/content/maps/verdant_wilds";
 import {
   PORTAL_MODEL,
@@ -35,6 +36,7 @@ import { DECAL_CONFIG, PORTAL_SPIN_RAD_PER_TICK } from "./config";
 import { createPortalBeam } from "./portal-beam";
 import { createGoddessActor, type GoddessFigureSource } from "./goddess-actor";
 import { createFieldActor } from "./field-actor";
+import { createGatePortals } from "./gate-portals";
 import { createShrineFloor } from "./shrine-floor";
 import { createHazardDecals, createPortalDecals, type HazardDecals } from "./decals";
 import { buildFloorGeometry, paintFloor, type FloorStyle } from "./floor";
@@ -51,6 +53,8 @@ export interface WorldOptions {
   /** The shared outline material. Not disposed by the world. */
   readonly outline: MeshBasicMaterial;
   readonly floor: FloorStyle;
+  /** The LOW effect tier (`R-25.14`): the gate portals keep fewer motes. */
+  readonly lowEffects?: boolean;
 }
 
 /** The static world. */
@@ -109,6 +113,7 @@ export function createWorld(options: WorldOptions): World {
   const goddess = createGoddessActor(options.body, options.outline, options.goddessFigure);
   const shrineFloor = createShrineFloor(options.body, options.outline);
   const field = createFieldActor();
+  const portals = createGatePortals(options.lowEffects === true);
   const portalBody = buildModelGeometry(PORTAL_MODEL);
   const portalHull = buildOutlineGeometry(portalBody, outlineWidthM(PORTAL_MODEL.outline));
   const portalMesh = new Mesh(portalBody, options.body);
@@ -122,6 +127,7 @@ export function createWorld(options: WorldOptions): World {
     shrineFloor.root,
     field.root,
     goddess.root,
+    portals.root,
     telegraphs.root,
     portalBeam.root,
     portalDecals.root,
@@ -130,6 +136,8 @@ export function createWorld(options: WorldOptions): World {
 
   let regionIndex = 0;
   let mapId = DEFAULT_MAP_ID;
+  // D-706: whether the region drawn is the cleared Vigil of Solenne copy.
+  let vigil = false;
   let region: RegionDef = requireRegion(requireMap(mapId).regionOrder[0]!);
   let entries: readonly ColliderEntry[] = [];
   let boxes: Float64Array = new Float64Array(0);
@@ -150,11 +158,14 @@ export function createWorld(options: WorldOptions): World {
     hazards.dispose();
   };
 
-  const loadRegion = (index: number, onMap: string): void => {
+  const loadRegion = (index: number, onMap: string, onVigil = false): void => {
     unloadRegion();
     regionIndex = index;
     mapId = onMap;
-    region = requireRegion(requireMap(onMap).regionOrder[index - 1]!);
+    vigil = onVigil;
+    region = requireRegion(
+      onVigil ? vigilRegionKey(onMap) : requireMap(onMap).regionOrder[index - 1]!,
+    );
     const modelled = new Set(
       obstacleModelsOf(
         region.mapId,
@@ -200,6 +211,9 @@ export function createWorld(options: WorldOptions): World {
   };
 
   loadRegion(1, DEFAULT_MAP_ID);
+  /** The ground height under `(x, z)` in the current region. */
+  const groundAt = (x: number, z: number): number =>
+    region.floorY + (terrainGrid === null ? 0 : sampleTerrain(terrainGrid, x, z));
 
   const world: World = {
     root,
@@ -234,20 +248,26 @@ export function createWorld(options: WorldOptions): World {
       const wantedMap = frame.mapId ?? DEFAULT_MAP_ID;
       const order = requireMap(wantedMap).regionOrder;
       const wanted = frame.regionIndex === 0 && wantedMap !== mapId ? 1 : frame.regionIndex;
-      if (
+      const wantedVigil = frame.defense !== undefined;
+      if (wantedVigil !== vigil) {
+        // A defense run is always on its map's first region (`vigilRegionKey`).
+        loadRegion(1, wantedMap, wantedVigil);
+        changed = true;
+      } else if (
         wanted !== undefined &&
         (wanted !== regionIndex || wantedMap !== mapId) &&
         Number.isInteger(wanted) &&
         wanted >= 1 &&
         wanted <= order.length
       ) {
-        loadRegion(wanted, wantedMap);
+        loadRegion(wanted, wantedMap, vigil);
         changed = true;
       }
 
       hazards.update(frame.tick);
       goddess.update(frame.defense, frame.tick, region.floorY);
       field.update(frame.defense, frame.tick, region.floorY);
+      portals.update(frame.defense, frame.tick, groundAt);
       shrineFloor.place(frame.defense?.x, frame.defense?.z, region.floorY);
       const surfaceY = region.floorY + DECAL_CONFIG.liftM;
       telegraphs.update(frame, surfaceY, scaleOf, terrainGrid);
@@ -278,6 +298,7 @@ export function createWorld(options: WorldOptions): World {
       goddess.dispose();
       shrineFloor.dispose();
       field.dispose();
+      portals.dispose();
       portalBody.dispose();
       portalHull.dispose();
       floorGeometry.dispose();
@@ -287,6 +308,7 @@ export function createWorld(options: WorldOptions): World {
         shrineFloor.root,
         field.root,
         goddess.root,
+        portals.root,
         telegraphs.root,
         portalDecals.root,
         portalGroup,

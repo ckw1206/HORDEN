@@ -348,6 +348,12 @@ export interface RegionDef {
   /** The blocking and step obstacles (`R-2.5`, `R-2.7`, `07` §5.6). */
   readonly obstacles: readonly ObstacleDef[];
   /**
+   * D-706: circles kept clear of props. Set only on a cleared copy of a region (the Vigil of
+   * Solenne arena), never authored: its obstacles and hazards centred inside one are already gone,
+   * and render draws no prop instance centred inside one.
+   */
+  readonly clearings?: readonly Clearing[];
+  /**
    * The hazards this region places (`R-13.8`, `07` §6.6).
    *
    * `11` §5.11 carries the same concept as `hazardIds: HazardId[]`; the records
@@ -380,6 +386,13 @@ export interface RegionDef {
   readonly ambienceCueId: string;
   /** The portal's VFX key, presentation-only. */
   readonly portalFxId: string;
+}
+
+/** D-706: a circle of ground kept clear of props, metres. */
+export interface Clearing {
+  readonly x: number;
+  readonly z: number;
+  readonly radiusM: number;
 }
 
 /**

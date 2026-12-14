@@ -117,16 +117,6 @@ describe("goddess actor", () => {
     actor.dispose();
   });
 
-  it("opens only the gates of the open lanes in the prep and lights them all in the assault", () => {
-    const actor = make();
-    actor.update(view({ phase: 0, lanesMask: 0b0001 }), 10, 0);
-    const gates = () => meshes(actor.root).filter((m) => m.scale.y === 7 && m.visible);
-    expect(gates()).toHaveLength(1);
-    actor.update(view({ phase: 1, lanesMask: 0b0001 }), 11, 0);
-    expect(gates()).toHaveLength(4);
-    actor.dispose();
-  });
-
   it("raises the dome only while the view says so", () => {
     const actor = make();
     const dome = () => meshes(actor.root).filter((m) => m.renderOrder === 3 && m.visible);

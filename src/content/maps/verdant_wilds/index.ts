@@ -34,6 +34,7 @@ export type {
   Vec3,
   Bounds,
   Aabb,
+  Clearing,
   PlatformDef,
   RiseAxis,
   ObstacleDef,

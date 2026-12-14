@@ -40,7 +40,13 @@ import {
   outlineWidthM,
   type LoadedGltf,
 } from "@/render/models";
-import { decorPropInstances, requireMap, solidPropInstances, type RegionDef } from "@/content/maps";
+import {
+  decorPropInstances,
+  inClearing,
+  requireMap,
+  solidPropInstances,
+  type RegionDef,
+} from "@/content/maps";
 import { decodeTerrain, sampleTerrain, type TerrainGrid } from "@/core/math";
 import { MATRIX_FLOATS } from "./instance-pool";
 import { composeInstanceMatrix } from "./snapshot-bridge";
@@ -282,10 +288,13 @@ export function createNatureProps(
       }
     }
     const slots = new Map<string, number>();
-    const boxes = new Map(authored.obstacles.map((o) => [o.id, o.aabb]));
+    // D-706: a cleared copy keeps only the obstacles its clearings left standing.
+    const standing = new Set(region.obstacles.map((o) => o.id));
+    const obstacles = authored.obstacles.filter((o) => standing.has(o.id));
+    const boxes = new Map(obstacles.map((o) => [o.id, o.aabb]));
     for (const m of obstacleModelsOf(
       active,
-      authored.obstacles.map((o) => o.id),
+      obstacles.map((o) => o.id),
     )) {
       const kind = set.kinds.get(m.modelId);
       const box = boxes.get(m.obstacleId);
@@ -313,8 +322,21 @@ export function createNatureProps(
       );
     }
     for (const kind of set.kinds.values()) {
-      const used = kind.kept + (slots.get(idOf(set, kind)) ?? 0);
-      kind.body.instanceMatrix.array.set(kind.matrices);
+      // The scatter instances inside a clearing are left out (D-706); the rest pack to the front.
+      const dst = kind.body.instanceMatrix.array as Float32Array;
+      let used = 0;
+      const total = kind.kept + (slots.get(idOf(set, kind)) ?? 0);
+      for (let i = 0; i < total; i += 1) {
+        const at = i * MATRIX_FLOATS;
+        if (
+          i < kind.kept &&
+          inClearing(region.clearings, kind.matrices[at + 12]!, kind.matrices[at + 14]!)
+        ) {
+          continue;
+        }
+        dst.set(kind.matrices.subarray(at, at + MATRIX_FLOATS), used * MATRIX_FLOATS);
+        used += 1;
+      }
       kind.body.instanceMatrix.needsUpdate = true;
       kind.body.count = used;
       if (kind.hull !== null) kind.hull.count = used;
@@ -342,6 +364,7 @@ export function createNatureProps(
         const dx = spots.xs[i]! - anchorX;
         const dz = spots.zs[i]! - anchorZ;
         if (dx * dx + dz * dz > reach2) continue;
+        if (inClearing(region?.clearings, spots.xs[i]!, spots.zs[i]!)) continue;
         if (n !== i) {
           const from = i * MATRIX_FLOATS;
           const to = n * MATRIX_FLOATS;

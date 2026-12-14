@@ -6,8 +6,8 @@
  * death clip when she falls, all timed by the sim's tick. The dais and the orb are built from
  * `render/models/recipes/goddess`. Her effects
  * follow the three-layer rule of the skill VFX: a ribbon for Dawnbolt (core), a ground ring for
- * Radiant Pulse and Starfall (shell), and the sanctuary ring, the lane gate beams and the dome
- * (environment). All of them are additive shaders on a 3-stop Rim / Body / Hot Core ramp; there is
+ * Radiant Pulse and Starfall (shell), and the sanctuary ring and the dome (environment); the lane
+ * gates are `./gate-portals` (D-706). All of them are additive shaders on a 3-stop Rim / Body / Hot Core ramp; there is
  * no dynamic light. Her range ring is the one ink-drawn mark: a dark ink stroke under ember dashes
  * at Dawnbolt's actual reach (`DefenseRenderView.boltRangeM`), alpha-blended so it reads as a line
  * on the ground. A counter in the snapshot's `defense` block steps on each event and the actor
@@ -38,7 +38,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { DefenseRenderView } from "@/core/contracts";
-import { GODDESS, LANE_COUNT } from "@/content/defense";
+import { GODDESS } from "@/content/defense";
 import { TICKS_PER_SECOND } from "@/core/time";
 import {
   PALETTE_LINEAR,
@@ -49,8 +49,6 @@ import {
   type PaletteToken,
 } from "@/render/models";
 
-const GATE_DX = [0, 1, 0, -1] as const;
-const GATE_DZ = [1, 0, -1, 0] as const;
 const BOLT_LIFE_S = 0.22;
 const PULSE_LIFE_S = 0.55;
 const STAR_LIFE_S = 1.0;
@@ -408,7 +406,7 @@ export function createGoddessActor(
   figure.add(model);
   root.add(dais, figure);
 
-  // Environment layer: the sanctuary ring, the dome and the lane gate beams.
+  // Environment layer: the sanctuary ring and the dome.
   // The ring shader reads the planar radius in x/y, so the ring stays in XY and the mesh is laid flat.
   const ringXY = new RingGeometry(0, 1, 64);
   geometries.push(ringXY);
@@ -453,22 +451,7 @@ export function createGoddessActor(
   dome.visible = false;
   dome.renderOrder = 3;
 
-  const beamGeometry = new CylinderGeometry(1, 1, 1, 10, 1, true);
-  geometries.push(beamGeometry);
-  const gateMats: FxMaterial[] = [];
   const boltMats: FxMaterial[] = [];
-  const gates: Mesh[] = [];
-  for (let i = 0; i < LANE_COUNT; i += 1) {
-    const gateMat = fxMaterial(BEAM_FRAG, "sun_warm", "flower_gold", "flower_white");
-    gateMats.push(gateMat);
-    materials.push(gateMat);
-    const g = new Mesh(beamGeometry, gateMat);
-    g.scale.set(0.35, 7, 0.35);
-    g.frustumCulled = false;
-    g.renderOrder = 2;
-    g.visible = false;
-    gates.push(g);
-  }
   // Dawnbolt is a lance of light (core) wound with a spiral of light (flow), from her hand.
   const lanceGeometry = new CylinderGeometry(0.12, 1, 1, 10, 1, true);
   // Two strands wound round the lance, half a turn apart, as one geometry (one draw).
@@ -528,7 +511,7 @@ export function createGoddessActor(
   sigil.frustumCulled = false;
   sigil.renderOrder = 6;
   sigil.visible = false;
-  root.add(sanctuary, range, pulse, star, dome, sigil, ...gates, ...bolts, ...swirls, ...flares);
+  root.add(sanctuary, range, pulse, star, dome, sigil, ...bolts, ...swirls, ...flares);
   root.visible = false;
 
   // Effect clocks: the tick each began, or -1e9 for never. Read from the snapshot's counters.
@@ -670,7 +653,7 @@ export function createGoddessActor(
       orbGroup.scale.setScalar(1 + 0.45 * cast + 0.06 * Math.sin(t * 5.0));
       orbGroup.rotation.y = t * 1.8;
 
-      // Environment: the sanctuary shows the whole run, gates glow on open lanes.
+      // Environment: the sanctuary shows the whole run.
       sanctuary.visible = true;
       sanctuary.scale.setScalar(view.sanctuaryR);
       sanctuaryMat.uniforms.uFront.value = 0.97;
@@ -689,18 +672,6 @@ export function createGoddessActor(
         );
         // A little brighter while a bolt is in the air, so the ring reads as the bolt's reach.
         rangeMat.uniforms.uAlpha.value = 0.75 + 0.25 * cast;
-      }
-
-      const assault = view.phase === 1;
-      for (let i = 0; i < LANE_COUNT; i += 1) {
-        const open = (view.lanesMask & (1 << i)) !== 0;
-        const g = gates[i]!;
-        g.visible = open || assault;
-        // The root already carries the goddess's position, so a gate sits at its offset from her.
-        g.position.set(GATE_DX[i]! * view.gateR, 3.5, GATE_DZ[i]! * view.gateR);
-        const pulseGate = assault ? 0.55 + 0.35 * Math.sin(t * 6 + i) : 0.28;
-        gateMats[i]!.uniforms.uAlpha.value = open ? pulseGate : 0.08;
-        gateMats[i]!.uniforms.uFadeY.value = 1;
       }
 
       // Radiant Pulse: a fast ring out to her pulse radius.
