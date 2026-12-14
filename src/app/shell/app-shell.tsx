@@ -24,9 +24,8 @@ import {
   stressSceneRequested,
 } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
-import { startCloudSave } from "@/app/cloud";
+import { cloudConfigured, startCloudSave } from "@/app/cloud";
 import type { RecordedRun } from "@/app/run";
-import { readCloudConfig } from "@/services/cloud";
 import { createAudioHost } from "./audio-host";
 import { mountNotices } from "./notices";
 import { mountPadPump } from "./pad-pump";
@@ -128,9 +127,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     // which submits it only for a signed-in player who has joined.
     // Runs are recorded only where there is a backend to submit them to.
     build: viteEnv["VITE_BUILD_ID"] ?? "dev",
-    ...(readCloudConfig(viteEnv) === undefined
-      ? {}
-      : { onRunRecorded: (run: RecordedRun) => cloud?.offerRun(run) }),
+    ...(cloudConfigured() ? { onRunRecorded: (run: RecordedRun) => cloud?.offerRun(run) } : {}),
     onForgeResult: (result) => audio.playForge(result),
     createRunSurface: () => createRunSurface(root, () => cloud?.chat),
     readViewport: () => {
