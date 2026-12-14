@@ -63,6 +63,11 @@ function readEnv(): Record<string, string | undefined> {
   };
 }
 
+/** Whether cloud save is configured, from the same settings sign-in reads (`17` §8, §15). */
+export function cloudConfigured(): boolean {
+  return readCloudConfig(readEnv()) !== undefined;
+}
+
 export function startCloudSave(deps: StartCloudSaveDeps): CloudController | undefined {
   const config = readCloudConfig(deps.env ?? readEnv());
   if (config === undefined || !isSyncable(deps.save)) return undefined;
