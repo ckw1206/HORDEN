@@ -3642,3 +3642,14 @@
 - **Screens:** a weapon's Armory card lists its sockets, their summed lines and every loose glyph with Socket or Remove, Fuse and Reroll; ink sits in the materials bar; the results screen lists the glyphs a run paid once it is banked. Every new zh word uses characters already in the font subset, so no rebuild is needed.
 - **Not built:** weapon mastery and its signature traits (slice 4); a manual dissolve.
 - **Reversal:** revert the commits. A `1.10` save cannot be read by a `1.9` build (F4), so a reversal ships a `1.10` build that ignores glyphs and ink.
+
+## D-703: Weapon upgrades, slice 4: weapon mastery
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): "pls complete the weapon upgrade", slice 4 of `25-weapon-upgrades.md`. **Amends:** R-23.40, R-23.41 (`01`). **Adds:** R-23.43, R-23.44. The id is provisional: D-700 to D-702 are claimed by the audio and Mage model branches ahead of it, and it takes the next free number when the branch ships.
+- **Decision:** each weapon base counts the Normal and Hard victories won with it equipped. At 5, 15, 30, 50 and 80 victories it reaches ranks 1 to 5, and each rank pays one glyph of that base's signature trait at the rank's level. A signature trait raises two stats of its base's class and fits only that base. Save `1.11` adds `mastery: {}`.
+- **Values:** a signature glyph gives its level's 1.5 BP per level to each of two stats, so a level-5 one is worth 15 BP plus its sub-trait, against 7.5 for an ordinary level-5 glyph. That is the reward for 80 victories with one weapon; the per-trait cap of 9 BP still holds each stat, and every line still passes R-22.8's clamp, so the class bands do not move. Rank 5 lands at about the ★3 awakening pace (D-695), so mastery and awakening finish together for a main weapon.
+- **Why camp-side:** like seals and glyphs (D-696, D-699), mastery is paid from the run's setup, which now names the equipped weapon base, and the glyph is rolled from its uid, so the sim and every existing hash are unchanged.
+- **Why signature glyphs are never dissolved:** each is a one-time reward for a rank and cannot be earned again.
+- **Screens:** a weapon's Armory glyph panel shows its base's rank, victories and the next rank's reward; a signature glyph names its trait and why it cannot go into another base; the results screen lists the mastery count and any rank reached once the run is banked. Every new zh word uses characters already in the font subset.
+- **Not built:** mastery for other gear slots; a mastery page of its own.
+- **Reversal:** revert the commits. A `1.11` save cannot be read by a `1.10` build (F4), so a reversal ships a `1.11` build that ignores mastery and treats signature glyphs as loose.
