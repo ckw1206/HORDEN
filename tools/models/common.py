@@ -988,7 +988,8 @@ def prune_static_channels(path):
             refs.update((smp["input"], smp["output"]))
     acc_map = {old: new for new, old in enumerate(sorted(refs))}
     accessors = [doc["accessors"][i] for i in sorted(refs)]
-    view_ids = sorted({a["bufferView"] for a in accessors})
+    images = doc.get("images", [])
+    view_ids = sorted({a["bufferView"] for a in accessors} | {i["bufferView"] for i in images})
     view_map = {old: new for new, old in enumerate(view_ids)}
     out = bytearray()
     virtual = 0
@@ -1010,8 +1011,8 @@ def prune_static_channels(path):
             bv["byteOffset"] = len(out)
             out += chunk + b"\0" * (-len(chunk) % 4)
         views.append(bv)
-    for a in accessors:
-        a["bufferView"] = view_map[a["bufferView"]]
+    for item in accessors + images:
+        item["bufferView"] = view_map[item["bufferView"]]
     for mesh in doc["meshes"]:
         for prim in mesh["primitives"]:
             prim["attributes"] = {k: acc_map[v] for k, v in prim["attributes"].items()}

@@ -18,6 +18,9 @@ const PLAYER_TRIANGLES_MAX = Number(
   )![1],
 );
 const MAX_FILE_BYTES = 600_000;
+/** A class that keeps its base-colour image (R-27.5's exception) and the ceiling its file has. */
+const TEXTURED = "mage";
+const MAX_TEXTURED_FILE_BYTES = 1_500_000;
 
 interface Gltf {
   nodes: { name?: string; scale?: number[] }[];
@@ -70,17 +73,17 @@ describe.each(CLASSES)("%s.glb — the model standard (23 §8)", (id) => {
     expect(validateGltfCharacter(summary, { file: `${DIR}/${id}.glb`, role: "hero" })).toEqual([]);
   });
 
-  it("R-27.5: stays inside MODEL_PLAYER_TRIANGLES_MAX, with one skin, no textures and palette-slot materials", () => {
+  it("R-27.5: stays inside MODEL_PLAYER_TRIANGLES_MAX, with one skin, no textures but the exception's and slot materials", () => {
     expect(summary.triangles).toBeGreaterThan(3000);
     expect(summary.triangles).toBeLessThanOrEqual(PLAYER_TRIANGLES_MAX);
     expect(json.skins).toHaveLength(1);
-    expect(json.images ?? []).toHaveLength(0);
+    expect(json.images ?? []).toHaveLength(id === TEXTURED ? 1 : 0);
     expect(json.materials.every((m) => m.name?.startsWith("slot_"))).toBe(true);
   });
 
-  it("R-27.5: ships small (meshopt-compressed, no textures)", () => {
+  it("R-27.5: ships small (meshopt-compressed)", () => {
     expect(json.extensionsRequired).toEqual(["EXT_meshopt_compression"]);
-    expect(bytes).toBeLessThan(MAX_FILE_BYTES);
+    expect(bytes).toBeLessThan(id === TEXTURED ? MAX_TEXTURED_FILE_BYTES : MAX_FILE_BYTES);
   });
 
   it("R-27.9, R-27.12, R-27.14: carries the twelve player clips and every bone the layers and the warp turn", () => {

@@ -207,6 +207,11 @@ to `lowerarm_l`, a quiver and anything worn on the back to `spine_03`, a helm to
 Weapons and shields come from the CC0 Medieval Weapons pack (`SOURCES.md`); the Mage's staff
 is built in the script (the pack has none).
 
+**The Mage** (D-702) is built by `tools/models/mage_sheet.py` from a textured mesh and keeps its
+base-colour image. Her staff is a separate file, `mage-staff.glb` (`mage_staff.py`), which the
+loader hangs from `hand_r` (`render/models` `HELD_PROPS`). The source mesh is not in the
+repository.
+
 **Loot-drop meshes.** Three weapon pickups (`sword`, `bow`, `axe`) are built by `tools/models/loot.py` from the same pack into
 `public/assets/models/loot/`: static, centred on the pivot, flat palette slots, at most
 `MODEL_LOOT_TRIANGLES_MAX` triangles. No drop draws them: a gear pickup draws its rarity's

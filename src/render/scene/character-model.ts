@@ -16,6 +16,7 @@ import {
   Color,
   LoopOnce,
   LoopRepeat,
+  Mesh,
   Quaternion,
   SkinnedMesh,
   Vector3,
@@ -129,11 +130,14 @@ export async function createCharacterModel(
   }[] = [];
   const geometries: BufferGeometry[] = [];
   const skinned: SkinnedMesh[] = [];
+  // a held prop (`HELD_PROPS`) is a plain mesh riding a bone
+  const carried: Mesh[] = [];
 
   root.traverse((node) => {
     if ((node as SkinnedMesh).isSkinnedMesh === true) skinned.push(node as SkinnedMesh);
+    else if ((node as Mesh).isMesh === true) carried.push(node as Mesh);
   });
-  for (const mesh of skinned) {
+  for (const mesh of [...skinned, ...carried]) {
     const source = mesh.material;
     const list = Array.isArray(source) ? source : [source];
     const mapped = list.map((m) => {
@@ -144,6 +148,7 @@ export async function createCharacterModel(
           gradientMap,
           standard.color?.clone() ?? new Color(1, 1, 1),
           standard.emissive?.clone() ?? new Color(0, 0, 0),
+          standard.map ?? null,
         );
         toon.name = m.name;
         glowing.push({
@@ -163,10 +168,18 @@ export async function createCharacterModel(
     // the surface never reads the outline direction, so its buffers do not carry it
     const surface = withoutOutline(mesh.geometry);
     mesh.geometry = surface;
-    const hull = new SkinnedMesh(hullGeometry, baked ? bakedOutline : outline);
-    hull.bind(mesh.skeleton, mesh.bindMatrix);
-    hull.frustumCulled = false;
-    mesh.parent?.add(hull);
+    const material = baked ? bakedOutline : outline;
+    if ((mesh as SkinnedMesh).isSkinnedMesh === true) {
+      const { skeleton, bindMatrix } = mesh as SkinnedMesh;
+      const hull = new SkinnedMesh(hullGeometry, material);
+      hull.bind(skeleton, bindMatrix);
+      hull.frustumCulled = false;
+      mesh.parent?.add(hull);
+    } else {
+      const hull = new Mesh(hullGeometry, material);
+      hull.frustumCulled = false;
+      mesh.add(hull);
+    }
     geometries.push(hullGeometry);
   }
 
