@@ -58,3 +58,7 @@ Design: `docs/design/26-social-friends-party-chat.md`.
 ## Party invites (D-688)
 
 Apply `migrations/0005_lobby_invites.sql` after 0004. It adds `lobby_invites` to the Realtime publication (Database > Replication should list it). No new schedule: old invites are deleted by the next invite call.
+
+## Lobby chat (D-689)
+
+Apply `migrations/0006_lobby_chat.sql` after 0005. It adds `lobby_chat` to the Realtime publication (Database > Replication should list it). Reports land in `social_reports`: read them in the Table editor; no player can read them. Chat rows disappear with their lobby (`lobby_cleanup`, already scheduled from 0003).

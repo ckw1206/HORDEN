@@ -17,6 +17,7 @@ import {
   type ReconcileReport,
 } from "@/services/cloud";
 import type { CoopController } from "../coop";
+import type { ChatController } from "../chat";
 import type { SocialController } from "../social";
 import type { LeaderboardController } from "./leaderboard-controller";
 import type { RecordedRun } from "../run/run-lifecycle";
@@ -52,6 +53,8 @@ export interface CloudControllerDeps {
   readonly coop?: CoopController;
   /** The friends controller; its port is exposed on the cloud port. */
   readonly social?: SocialController;
+  /** The chat controller; its port is exposed on the cloud port. */
+  readonly chat?: ChatController;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
@@ -222,6 +225,7 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
     ...(deps.leaderboard === undefined ? {} : { leaderboard: deps.leaderboard }),
     ...(deps.coop === undefined ? {} : { coop: deps.coop }),
     ...(deps.social === undefined ? {} : { social: deps.social }),
+    ...(deps.chat === undefined ? {} : { chat: deps.chat }),
     offerRun: (run) => deps.leaderboard?.offerRun(run),
     getState: () => state,
     subscribe(listener) {
@@ -280,6 +284,7 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
       deps.leaderboard?.dispose();
       deps.coop?.dispose();
       deps.social?.dispose();
+      deps.chat?.dispose();
       detach();
       for (const u of unsubs) u();
       listeners.clear();

@@ -111,6 +111,7 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
   function view(): Partial<CoopUiState> {
     if (snapshot === null) {
       return {
+        lobbyId: null,
         code: null,
         isHost: false,
         members: [],
@@ -126,6 +127,7 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
     const phase = !starting ? "lobby" : allLinked && reported ? "ready" : "connecting";
     return {
       phase,
+      lobbyId: info.id,
       code: info.code,
       isHost: info.hostId === me,
       maxPlayers: info.maxPlayers,

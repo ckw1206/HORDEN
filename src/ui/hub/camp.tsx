@@ -19,7 +19,13 @@ import { heroEmblemSrc } from "./hero-art";
 import { DEFAULT_LOCALE, Hint, InputPrompt, pickLocalized, type Locale } from "../root/kit";
 import { DEFAULT_MAP_ID, MAP_DEFS } from "@/content/maps";
 import { DIFFICULTY_CHOICES, hubStrings, MODE_CHOICES } from "./hub-strings";
-import { CoopButton, SocialButton, type CoopPort, type SocialPort } from "../settings";
+import {
+  CoopButton,
+  SocialButton,
+  type ChatPort,
+  type CoopPort,
+  type SocialPort,
+} from "../settings";
 import type { CreatureCardView } from "./hub-view";
 import { CHALLENGE_DEFS } from "@/content/challenges";
 
@@ -47,6 +53,8 @@ export interface CampViewProps {
   readonly coop?: CoopPort | undefined;
   /** The Friends window; the button shows only when the backend offers it. */
   readonly social?: SocialPort | undefined;
+  /** Lobby chat, shown inside the Play together window. */
+  readonly chat?: ChatPort | undefined;
   /** The settings store's locale; English when absent. */
   readonly locale?: Locale;
 }
@@ -128,6 +136,7 @@ export function CampView({
   onBegin,
   coop,
   social,
+  chat,
   locale = DEFAULT_LOCALE,
 }: CampViewProps) {
   const strings = hubStrings(locale);
@@ -319,7 +328,7 @@ export function CampView({
               <InputPrompt action="confirm" />
             </button>
           )}
-          {coop === undefined ? null : <CoopButton port={coop} locale={locale} />}
+          {coop === undefined ? null : <CoopButton port={coop} locale={locale} chat={chat} />}
           {social === undefined ? null : <SocialButton port={social} locale={locale} />}
         </div>
         {mode === "classic" ? (

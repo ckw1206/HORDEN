@@ -62,6 +62,8 @@ export interface CoopUiState {
   readonly supported: boolean;
   readonly phase: CoopPhase;
   readonly message: CoopMessage | null;
+  /** The lobby's id, for the chat to follow; `null` outside a lobby. */
+  readonly lobbyId: string | null;
   /** The 6-character join code, or `null` outside a lobby. */
   readonly code: string | null;
   readonly isHost: boolean;
@@ -103,6 +105,7 @@ export const COOP_IDLE_STATE: CoopUiState = {
   supported: true,
   phase: "idle",
   message: null,
+  lobbyId: null,
   code: null,
   isHost: false,
   maxPlayers: 4,

@@ -8,7 +8,7 @@
  * {@link RunLifecycle}; this file only mounts, forwards `visibilitychange` and unmounts.
  */
 
-import type { SettingsPort } from "@/ui/settings";
+import type { ChatPort, SettingsPort } from "@/ui/settings";
 import { mountRunUi, type RunUiHandle } from "@/ui";
 import type { SettingsStore } from "@/ui/store";
 import type { RunLifecycle } from "./run-lifecycle";
@@ -30,7 +30,11 @@ export interface RunSurface {
 }
 
 /** Create the surface inside `root`; the host is appended to it at once. */
-export function createRunSurface(root: HTMLElement): RunSurface {
+export function createRunSurface(
+  root: HTMLElement,
+  /** The co-op chat, read when a run's UI mounts; absent without a social backend. */
+  chat?: () => ChatPort | undefined,
+): RunSurface {
   const doc = root.ownerDocument;
   const host = doc.createElement("div");
   host.setAttribute("data-game-host", "");
@@ -44,10 +48,12 @@ export function createRunSurface(root: HTMLElement): RunSurface {
   return {
     host,
     attach(lifecycle, options) {
+      const chatPort = chat?.();
       ui = mountRunUi(root, lifecycle.store, lifecycle.bridge, {
         reduceMotion: lifecycle.reduceMotion(),
         persistence: lifecycle.persistence(),
         settings: options.settings,
+        ...(chatPort === undefined ? {} : { chat: chatPort }),
       });
       const handle = ui;
       stopPersistence = lifecycle.subscribePersistence((next) => handle.setPersistence(next));

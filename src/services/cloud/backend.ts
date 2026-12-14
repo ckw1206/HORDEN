@@ -99,7 +99,7 @@ export interface CloudSession {
 }
 
 import type { CoopBackend } from "../net";
-import type { SocialClient } from "../social";
+import type { ChatClient, SocialClient } from "../social";
 
 export interface CloudClient {
   /** The signed-in session, or `null`. Never throws. */
@@ -120,6 +120,8 @@ export interface CloudClient {
   readonly coop?: CoopBackend;
   /** The friends calls; absent in a client that has none (a test double). */
   readonly social?: SocialClient;
+  /** The lobby chat calls; absent in a client that has none (a test double). */
+  readonly chat?: ChatClient;
 }
 
 export function refId(ref: RecordRef): string {
