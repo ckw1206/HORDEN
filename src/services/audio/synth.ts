@@ -79,7 +79,6 @@ const pluck = (f0: number, damping: number, gain: number): Pluck => ({ kind: "pl
 const RECIPES: Readonly<Record<string, Recipe>> = {
   slash_swish: { seconds: 0.16, layers: [noise("band", 3800, 900, 1.6, 1, 0.012, 0.04), noise("low", 1200, 400, 0.7, 0.4, 0.01, 0.05)] },
   frost_cast: { seconds: 0.2, layers: [noise("band", 2500, 6000, 2.5, 0.6, 0.015, 0.05), tone("sine", 1568, 2093, 0.35, 0.002, 0.06), tone("sine", 2349, 3136, 0.25, 0.002, 0.05, 0.02)] },
-  card_deal: { seconds: 0.22, layers: [noise("band", 3200, 1800, 1.4, 0.8, 0.001, 0.012, 0.05), tone("sine", 260, 180, 0.35, 0.001, 0.015, 0.05), noise("band", 3200, 1800, 1.4, 0.8, 0.001, 0.012, 0.09), tone("sine", 260, 180, 0.35, 0.001, 0.015, 0.09), noise("band", 3200, 1800, 1.4, 1, 0.001, 0.012, 0.13), tone("sine", 260, 180, 0.45, 0.001, 0.015, 0.13)] },
   heavy_thump: { seconds: 0.18, layers: [tone("sine", 60, 42, 1, 0.004, 0.07), noise("low", 900, 150, 0.7, 0.5, 0.001, 0.02)] },
   bow_twang: { seconds: 0.12, layers: [pluck(196, 0.996, 1), noise("band", 2500, 1200, 1.5, 0.15, 0.001, 0.02), tone("sine", 150, 110, 0.4, 0.001, 0.03)] },
   arrow_thunk: { seconds: 0.1, layers: [noise("low", 2500, 400, 0.8, 0.8, 0.0005, 0.015), tone("sine", 180, 90, 0.7, 0.001, 0.03)] },

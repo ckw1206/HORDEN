@@ -489,7 +489,7 @@ AudioContext
 | `BossPhaseChanged` | `boss_impact` | sfx | the boss |
 | `KnockbackApplied` on the player | `boss_impact` | sfx | centred |
 | `BossDefeated` | `stinger_boss_defeated` | music | centred |
-| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
+| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_thunder`, `cast_glacial`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
 | `XpCollected` | `xp_pickup` (pitch rises with a streak, `R-31.9`) | sfx | centred |
 | `EssenceBanked` | `essence_pickup` (streak) | sfx | the award position |
 | `LootDropped` | `loot_drop` | sfx | the drop |
@@ -499,7 +499,7 @@ AudioContext
 | `UpgradeApplied` | `upgrade_chosen` | ui | centred |
 | `RunEnded` victory / failure | `stinger_victory` / `stinger_defeat` | music | centred |
 | (drawn player: `stunned` turns true; `R-30.8`) | `player_stun` | sfx | centred |
-| (drawn player: dash, jump, landing, stride; `R-31.11`) | `dash`, `jump`, `land`, `step` | sfx | centred |
+| (drawn player: dash, landing, stride; `R-31.11`; a jump is silent, D-705) | `dash`, `land`, `step` | sfx | centred |
 | (menu pointer and click; `R-31.16`) | `ui_hover`, `ui_click`, `ui_confirm`, `ui_back`, `ui_tab`, `ui_error` | ui | centred |
 | (Armory upgrade attempt committed: success / fail / reset / break; repair committed; `R-31.19`, reported by the hub port to `app/shell/audio-host`) | `forge_success` / `forge_fail` / `forge_reset` / `forge_break`; `forge_repair` | ui | centred |
 
@@ -507,46 +507,45 @@ Every other event is silent. `RunStarted`, `RewardGranted`, `WaveStarted`, `Stat
 
 #### The cue-to-file table
 
-Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`); the folder is the pack: `impact/` Impact Sounds, `rpg/` RPG Audio, `ui/` Interface Sounds, `jingle/` Music Jingles. A `synth` row is rendered in code at preload (`R-31.17`, `services/audio/synth.ts`), each recipe as two variants `synth:<recipe>_a` and `_b`; it is original work. **Chosen from names, sizes and recipes, not by ear.** The pack has no glass impact or mining file, so the frost hit is synthesized and the earth hit uses the wood impacts; the arrow hit is synthesized rather than the soft impacts, which are the kill cue's.
+Pack files are Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`), unmodified but renamed for what they play (D-705); the folder is the pack: `impact/` Impact Sounds, `rpg/` RPG Audio, `ui/` Interface Sounds, `jingle/` Music Jingles. `custom/` holds the sounds the owner picked (D-705), trimmed and level-matched. A `synth` row is rendered in code at preload (`R-31.17`, `services/audio/synth.ts`), each recipe as two variants `synth:<recipe>_a` and `_b`; it is original work. **Chosen from names, sizes and recipes, not by ear.** The pack has no glass impact or mining file, so the frost hit is synthesized and the earth hit uses the wood impacts; the arrow hit is synthesized rather than the soft impacts, which are the kill cue's.
 
 | Cue | Pack | Files (`.ogg`) |
 |---|---|---|
-| `hit_light` | impact/ | impactGeneric_light_000, impactGeneric_light_001, impactGeneric_light_002, impactGeneric_light_003 |
-| `hit_projectile` | impact/ | impactTin_medium_000, impactTin_medium_001, impactTin_medium_002 |
-| `hit_area` | impact/ | impactPlate_medium_000, impactPlate_medium_001, impactPlate_medium_002 |
-| `hit_ultimate` | impact/ | impactMetal_heavy_000, impactMetal_heavy_001, impactMetal_heavy_002 |
-| `player_hurt` | impact/ | impactSoft_heavy_000, impactSoft_heavy_001, impactSoft_heavy_002 |
-| `player_stun` | impact/ | impactBell_heavy_002, played 0.70 to 0.75 times speed (no other cue plays it, so a stun never sounds like an ultimate, D-700) |
-| `enemy_death` | impact/ | impactSoft_medium_000, impactSoft_medium_001, impactSoft_medium_002 |
-| `boss_telegraph` | impact/ | impactBell_heavy_000, impactBell_heavy_001 |
-| `boss_impact` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002 |
-| `cast_projectile` | rpg/ | drawKnife2, drawKnife3, clothBelt |
-| `cast_area` | impact/ | impactWood_medium_000, impactWood_medium_001, impactWood_medium_002 |
-| `cast_support` | ui/ | confirmation_003, confirmation_004 |
-| `cast_ultimate` | impact/ | impactMetal_heavy_003, impactMetal_heavy_004 |
-| `dash` | rpg/ | cloth1, cloth2, cloth3 |
-| `jump` | rpg/ | clothBelt2 |
-| `land` | rpg/ | dropLeather |
-| `step` | impact/ | footstep_grass_000, footstep_grass_001, footstep_grass_002, footstep_grass_003, footstep_grass_004 |
-| `xp_pickup` | ui/ | pluck_001, pluck_002 |
-| `essence_pickup` | ui/ | glass_001, glass_002, glass_003 |
-| `loot_drop` | ui/ | drop_001, drop_002, drop_003 |
-| `loot_pickup` | rpg/ | handleCoins |
-| `upgrade_chosen` | ui/ | confirmation_001, confirmation_002 |
-| `ui_hover` | ui/ | tick_001, tick_002 |
-| `ui_click` | ui/ | click_001, click_002, click_003 |
-| `ui_confirm` | ui/ | confirmation_001, confirmation_002 |
-| `ui_back` | ui/ | back_001, back_002 |
-| `ui_tab` | ui/ | select_001, select_002 |
-| `ui_error` | ui/ | error_001, error_002 |
-| `stinger_level_up` | jingle/ | jingles_PIZZI07, jingles_PIZZI03 |
-| `stinger_victory` | jingle/ | jingles_STEEL07, jingles_STEEL02 |
-| `stinger_defeat` | jingle/ | jingles_SAX07 |
-| `stinger_boss_defeated` | jingle/ | jingles_STEEL01, jingles_STEEL14 |
+| `hit_light` | impact/ | hit-light-1, hit-light-2, hit-light-3, hit-light-4 |
+| `hit_projectile` | impact/ | hit-projectile-1, hit-projectile-2, hit-projectile-3 |
+| `hit_area` | impact/ | hit-area-1, hit-area-2, hit-area-3 |
+| `hit_ultimate` | impact/ | hit-ultimate-1, hit-ultimate-2, hit-ultimate-3 |
+| `player_hurt` | impact/ | player-hurt-1, player-hurt-2, player-hurt-3 |
+| `player_stun` | impact/ | player-stun, played 0.70 to 0.75 times speed (no other cue plays it, so a stun never sounds like an ultimate, D-700) |
+| `enemy_death` | impact/ | enemy-death-1, enemy-death-2, enemy-death-3 |
+| `boss_telegraph` | impact/ | boss-telegraph-1, boss-telegraph-2 |
+| `boss_impact` | impact/ | heavy-plate-1, heavy-plate-2, heavy-plate-3 |
+| `cast_projectile` | rpg/ | cast-projectile-1, cast-projectile-2, cast-projectile-3 |
+| `cast_area` | impact/ | wood-knock-1, wood-knock-2, wood-knock-3 |
+| `cast_support` | ui/ | chime-1, chime-2 |
+| `cast_ultimate` | impact/ | cast-ultimate-1, cast-ultimate-2 |
+| `dash` | rpg/ | dash-1, dash-2, dash-3 |
+| `land` | custom/ | land (starts on the thud, so it sounds as the landing pose begins) |
+| `step` | impact/ | footstep-grass-1, footstep-grass-2, footstep-grass-3, footstep-grass-4, footstep-grass-5 |
+| `xp_pickup` | ui/ | xp-pickup-1, xp-pickup-2 |
+| `essence_pickup` | ui/ | essence-pickup-1, essence-pickup-2, essence-pickup-3 |
+| `loot_drop` | ui/ | loot-drop-1, loot-drop-2, loot-drop-3 |
+| `loot_pickup` | rpg/ | loot-pickup |
+| `upgrade_chosen` | ui/ | confirm-1, confirm-2 |
+| `ui_hover` | ui/ | hover-1, hover-2 |
+| `ui_click` | ui/ | click-1, click-2, click-3 |
+| `ui_confirm` | ui/ | confirm-1, confirm-2 |
+| `ui_back` | ui/ | back-1, back-2 |
+| `ui_tab` | ui/ | tab-1, tab-2 |
+| `ui_error` | ui/ | error-1, error-2 |
+| `stinger_level_up` | custom/ | level-up |
+| `stinger_victory` | jingle/ | victory-1, victory-2 |
+| `stinger_defeat` | jingle/ | defeat |
+| `stinger_boss_defeated` | jingle/ | boss-defeated-1, boss-defeated-2 |
 | `cast_slash` | synth | slash_swish: band-passed noise falling fast from high to low over a low-passed air layer, peaking within 15 ms |
-| `hit_slash` | impact/ | impactMetal_light_000, impactMetal_light_001, impactMetal_light_002 |
+| `hit_slash` | impact/ | hit-slash-1, hit-slash-2, hit-slash-3 |
 | `cast_heavy` | synth | heavy_thump: a falling sub-bass thump with a low-passed noise click |
-| `hit_slam` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002, impactPunch_heavy_000, impactPunch_heavy_001, impactPunch_heavy_002 |
+| `hit_slam` | impact/ | heavy-plate-1, heavy-plate-2, heavy-plate-3, heavy-punch-1, heavy-punch-2, heavy-punch-3 |
 | `cast_bow` | synth | bow_twang: a short plucked string with a band-passed noise snap and a low wooden body tone |
 | `hit_arrow` | synth | arrow_thunk: a low-passed noise knock over a falling low tone |
 | `cast_fire` | synth | fire_whoosh: noise through a rising band-pass, peaking within 50 ms |
@@ -556,19 +555,21 @@ Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE
 | `cast_shock` | synth | shock_zap: a falling square buzz, a falling saw and a crackle |
 | `hit_shock` | synth | shock_crackle: a short dense crackle over band-passed noise |
 | `cast_earth` | synth | earth_rumble: falling low-passed noise under a sub-bass tone |
-| `hit_earth` | impact/ | impactWood_medium_000, impactWood_medium_001, impactWood_medium_002 |
+| `hit_earth` | impact/ | wood-knock-1, wood-knock-2, wood-knock-3 |
 | `cast_poison` | synth | poison_bubble: three rising sine blips |
 | `hit_poison` | synth | poison_splat: a low-passed noise splat over a falling low tone |
 | `cast_shadow` | synth | shadow_swell: two detuned low tones and resonant noise, played backwards (a 0.22 s swell) |
 | `hit_shadow` | synth | shadow_hit: two detuned falling low tones and band-passed noise |
-| `hit_crit_ping` | impact/ | impactMetal_medium_000, impactMetal_medium_001, impactMetal_medium_002 (its `R-31.14` pitch range is high, so it rings over the hit's own cue) |
+| `hit_crit_ping` | impact/ | crit-ping-1, crit-ping-2, crit-ping-3 (its `R-31.14` pitch range is high, so it rings over the hit's own cue) |
 | `hit_explosion` | synth | explosion: noise under a falling low-pass, a falling sub-bass tone and sparse pops |
-| `card_deal` | synth | card_deal: three paper flicks 40 ms apart, each a falling band-passed noise snap over a low tap, matching the level-up overlay's deal-in stagger; the last is a touch louder |
+| `cast_thunder` | custom/ | thunder-storm (`thunderfall`; its thunder crack is placed 0.30 s in, as the bolt lands after the skill's `impactDelayS`, with the storm's rumble rising under the fall) |
+| `cast_glacial` | custom/ | glacial-bloom (`glacial_bloom`; its swell peaks about 0.32 s in, as the ice blades finish growing) |
+| `card_deal` | custom/ | skill-card (its swell peaks about 0.32 s in, as the three cards finish dealing in) |
 | `forge_success` | synth | forge_chime: a short high anvil ping, then a rising major arpeggio (C5, E5, G5, C6) with an octave shimmer on the top note |
 | `forge_fail` | synth | forge_fizzle: two soft square notes stepping down (G4, then E4 sagging to E♭4) over a low-passed noise puff; short and light |
 | `forge_reset` | synth | forge_slide: a falling saw sweep under three square notes stepping down (G4, E♭4, C4 sagging to G3); longer and lower than the fail |
 | `forge_break` | synth | forge_shatter: a falling sub-bass boom, low-passed noise, a high band-passed shatter burst, debris crackle and a falling saw growl; the heaviest forge sound |
-| `forge_repair` | ui/ | confirmation_003, confirmation_004 (the files of `cast_support`, which plays only in a run; no menu cue uses them) |
+| `forge_repair` | ui/ | chime-1, chime-2 (the files of `cast_support`, which plays only in a run; no menu cue uses them) |
 
 ### 9.4 Music
 
