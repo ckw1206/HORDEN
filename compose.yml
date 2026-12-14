@@ -30,9 +30,11 @@ services:
       VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
 
   # The co-op TURN relay (coturn), D-690: co-op is relay-only so players never see each other's IP.
-  # Opt-in on the same VPS as the game: `docker compose --profile relay up -d`. It reuses the site's
-  # hostname and TLS certificate; set TURN_SECRET, TURN_EXTERNAL_IP and TURN_CERT_DIR in `.env`
-  # (`backend/README.md`, "Co-op relay"). Never run it without a TURN_SECRET.
+  # Opt-in on the same VPS as the game: `docker compose --profile relay up -d`. coturn serves plain
+  # TURN on 3478 and the UDP relay range; TLS on 5349 is terminated in front of it (Nginx Proxy
+  # Manager stream 5349 -> 127.0.0.1:3478), so it holds no certificate. Set TURN_SECRET,
+  # TURN_EXTERNAL_IP and TURN_RELAY_IP in `.env` (`backend/README.md`, "Co-op relay"). Never run it
+  # without a TURN_SECRET.
   coturn:
     profiles: ["relay"]
     # Pinned to a release and its digest; bump both together after reading coturn's release notes.
@@ -41,25 +43,24 @@ services:
     network_mode: host
     volumes:
       - ./backend/relay/turnserver.conf:/etc/coturn/turnserver.conf:ro
-      # The relay's certificate directory, e.g. /etc/letsencrypt/live/relay.kylelabs.site (fullchain.pem,
-      # privkey.pem). Restart this service after a renewal: `docker compose restart coturn`.
-      - ${TURN_CERT_DIR:-./backend/relay/certs}:/certs:ro
     # Interpolation must not break `docker compose up` for people who do not run the relay, so the
     # variables are optional here and checked when the service starts (empty secret = refuse to run).
     environment:
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
       TURN_REALM: ${TURN_REALM:-relay.kylelabs.site}
-      TURN_TLS_PORT: ${TURN_TLS_PORT:-5349}
+      TURN_RELAY_IP: ${TURN_RELAY_IP:-}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
-        [ -n "$$TURN_SECRET" ] && [ -n "$$TURN_EXTERNAL_IP" ] || { echo "set TURN_SECRET and TURN_EXTERNAL_IP in .env" >&2; exit 1; };
+        [ -n "$$TURN_SECRET" ] && [ -n "$$TURN_EXTERNAL_IP" ] && [ -n "$$TURN_RELAY_IP" ] || { echo "set TURN_SECRET, TURN_EXTERNAL_IP and TURN_RELAY_IP in .env" >&2; exit 1; };
         exec turnserver -c /etc/coturn/turnserver.conf --static-auth-secret="$$TURN_SECRET" --realm="$$TURN_REALM"
-        --tls-listening-port="$$TURN_TLS_PORT" --external-ip="$$TURN_EXTERNAL_IP" --denied-peer-ip="$$TURN_EXTERNAL_IP"
-    # Hardening: not root (nobody), no capabilities, no privilege gain, read-only filesystem.
+        --external-ip="$$TURN_EXTERNAL_IP" --relay-ip="$$TURN_RELAY_IP" --allowed-peer-ip="$$TURN_RELAY_IP"
+    # Hardening: not root (nobody), only the capability coturn needs to start, no privilege gain,
+    # read-only filesystem.
     user: "65534:65534"
     cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: [/tmp, /var/lib/coturn, /run]
