@@ -20,9 +20,9 @@ import { PlayBot, driveRun } from "../harness/play-bot";
  * and Shock became paralysis (D-661, D-662): seed 5 was the lowest of 1 to 8 that reached region 3. D-651's Ember Mote and Flame Nova changes moved it: seed 1 then reached both gates. Re-scanned after the spawn ring began following the player (SPAWN_BASE_RATE 0.45): seeds 1 and 2 stop short, seed 3 is the lowest that reaches both. Re-scanned after D-694's flow
  * field: seeds 1 to 6 stop short, seed 7 is the lowest that reaches both. Re-scanned after a
  * melee swing began missing a target that left its reach (R-11.10) and Thunder Stomp was
- * shortened: seeds 1 to 10 stop short, seed 11 is the lowest that reaches both.
+ * shortened: seeds 1 to 10 stop short, seed 11 is the lowest that reaches both. Re-scanned after D-711's level-up cards for the pool skills: seeds 1 to 6 stop short, seed 7 is the lowest that reaches both.
  */
-const SEED = 11;
+const SEED = 7;
 const MAX_TICKS = 100_000;
 
 function playToFinalBoss(seed: number) {

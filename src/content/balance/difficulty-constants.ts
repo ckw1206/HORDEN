@@ -40,8 +40,8 @@ export const DIFFICULTY_SETTING_MULT_HARD = 1.25;
 export const DIFFICULTY_MIN = 0.8;
 
 /**
- * `R-11.5`/`R-18.19` — the upper clamp on `D`. This is what makes a very long
- * Survival run plateau rather than diverge numerically.
+ * `R-11.5` — the upper clamp on `D` in Classic. Survival has none (`R-18.19`, D-711):
+ * its `D` keeps rising with run time for as long as the run lasts.
  */
 export const DIFFICULTY_MAX = 6.0;
 

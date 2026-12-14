@@ -269,9 +269,12 @@ function fillDash(
     : 0;
 }
 
-/** `R-1.6`, `R-1.9` — the wave number and the portal's charge, each present only while it exists. */
+/**
+ * `R-1.6`, `R-1.9` — the wave number and the portal's charge, each present only while it exists.
+ * Survival has no waves (`R-1.12`), so it publishes none (D-711: its strip stood at 0/5).
+ */
 function fillStage(stage: Sim["world"]["stage"], out: UiProjection, scratch: Scratch): void {
-  if (WAVE_STATES[stage.state]) out.waveIndex = stage.waveIndex;
+  if (WAVE_STATES[stage.state] && stage.mode !== "survival") out.waveIndex = stage.waveIndex;
   else delete out.waveIndex;
   if (stage.portalLive) {
     scratch.portal.chargeTicks = stage.portalChargeTicks;

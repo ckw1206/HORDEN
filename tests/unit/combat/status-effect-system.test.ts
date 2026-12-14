@@ -25,7 +25,7 @@ import {
 } from "@/core/rng";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { createFixedClock } from "../../harness/clock-fixture";
-import { applyStatusToEntity } from "@/sim/systems/status-effect-system";
+import { applyStatusToEntity, StatusEffectSystem } from "@/sim/systems/status-effect-system";
 
 const TARGET = 1 as EntityHandle;
 
@@ -134,5 +134,29 @@ describe("StatusEffectSystem.applyStatusToEntity (R-8.2)", () => {
     );
     expect(dead).toBeNull();
     expect(captured).toHaveLength(0);
+  });
+
+  it("D-711: emits StatusExpired once a kind's last instance is gone, so the render lets go of a frozen pose", () => {
+    const { sink, events: captured } = capturingSink();
+    const sim = createSim(deps(sink));
+    applyStatusToEntity(
+      sim,
+      TARGET,
+      "Freeze",
+      { sourceHandle: null, sourceDamage: 100, nowTick: 0, element: "Water" },
+      { alive: true, invulnerable: false, cappedToZero: false },
+    );
+    const world = sim.world as unknown as { tick: number };
+    for (let i = 0; i < 200; i += 1) {
+      world.tick += 1;
+      StatusEffectSystem.run(sim, {} as Parameters<typeof StatusEffectSystem.run>[1]);
+    }
+    const expired = captured.filter((e) => e.kind === "StatusExpired") as unknown as {
+      targetHandle: EntityHandle;
+      statusKind: string;
+    }[];
+    expect(expired).toEqual([
+      expect.objectContaining({ targetHandle: TARGET, statusKind: "Freeze" }),
+    ]);
   });
 });

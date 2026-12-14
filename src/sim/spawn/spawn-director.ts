@@ -38,10 +38,15 @@
 import type { Rng } from "@/core/rng";
 import type { RunMode } from "@/core/content-enums";
 import { TICKS_PER_SECOND } from "@/core/time";
-import { ELITE_TYPE_IDS, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
+import {
+  ELITE_TYPE_IDS,
+  ELITE_WAVE_GUARANTEED_ELITES,
+  SPAWN_BUDGET_BACKLOG_MAX,
+} from "@/content/balance";
 import { LIVE_TUNING } from "@/content/tuning";
 import type { RegionWeightKey } from "@/content/keys";
 import type { EnemyDefId } from "@/core/ids";
+import { ELITE_DEFS } from "@/content/enemies/elites";
 import { difficulty, roundWaveOf } from "./difficulty";
 import type { DifficultyInputs } from "./difficulty";
 import { SpawnGuard, spawnGuard } from "./caps";
@@ -320,11 +325,17 @@ export function stepSpawnDirector(
 
   // `R-1.12`: the Survival elite window advances on run time.
   if (state.mode === "survival") {
+    const wasOpen = state.survivalEliteWindow.active;
     state.survivalElitePeriodS = stepSurvivalEliteWindow(
       state.survivalEliteWindow,
       dtTicks,
       state.survivalElitePeriodS,
     );
+    // D-711: the window opens with `R-1.7`'s guaranteed elite, drawn as Classic's is (`R-11.20`),
+    // so Survival meets the Stormshell and its Thunder Stomp as the other modes do.
+    if (!wasOpen && state.survivalEliteWindow.active) {
+      state.guaranteedElitesPending += ELITE_WAVE_GUARANTEED_ELITES;
+    }
   }
 
   // The accrue/spend loop runs per tick so the clamp and the caps are evaluated
@@ -439,7 +450,7 @@ function spendGuaranteedElite(
   // list carries it, so the elite is looked up there rather than a cost being
   // invented. Elite weight in the `R-11.16` column is 0, which is exactly why the
   // elite is spent here and not by the weighted draw.
-  const eliteCost = eliteCostFromCandidates(world.candidates);
+  const eliteCost = eliteCostFromCandidates(world.candidates, state.mode);
   if (eliteCost < 0 || eliteCost > state.budget) return;
 
   placeSpawn(scratch.placement, world.surface, world.playerX, world.playerZ, rng);
@@ -466,7 +477,7 @@ function spendGuaranteedElite(
 }
 
 /** `R-11.2`'s elite row cost, read from the candidate list rather than invented. */
-function eliteCostFromCandidates(candidates: readonly ArchetypeCandidate[]): number {
+function eliteCostFromCandidates(candidates: readonly ArchetypeCandidate[], mode: RunMode): number {
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i] as ArchetypeCandidate;
     if (
@@ -476,9 +487,20 @@ function eliteCostFromCandidates(candidates: readonly ArchetypeCandidate[]): num
       return candidate.spawnCost;
     }
   }
-  // No elite row is present: the caller cannot fund a guaranteed elite, and the
-  // grant is left pending rather than spawned at an invented cost.
-  return -1;
+  // No elite row is present (the shipped catalogue has none: `R-11.2` gives elites no cost).
+  // D-711: Survival's window elite then costs what its dearest base does. Classic's `R-1.7` elite
+  // stays unfunded until its balance is measured with it, and the grant is left pending.
+  if (mode !== "survival") return -1;
+  let cost = -1;
+  for (let e = 0; e < ELITE_DEFS.length; e += 1) {
+    const base = ELITE_DEFS[e]!.baseArchetypeId as string;
+    for (let i = 0; i < candidates.length; i += 1) {
+      const candidate = candidates[i] as ArchetypeCandidate;
+      if ((candidate.id as string) === base && candidate.spawnCost > cost)
+        cost = candidate.spawnCost;
+    }
+  }
+  return cost;
 }
 
 /** The elite id a promotion code selects. */

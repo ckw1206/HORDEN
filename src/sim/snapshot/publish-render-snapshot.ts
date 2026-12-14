@@ -73,7 +73,7 @@ import { roundEventDefById } from "@/content/events";
 import { loadRegion, requireRegion } from "@/content/maps";
 import { ENEMY_DEFS, ARCHETYPE_STATS } from "@/content/enemies";
 import { bossMoveEffectFor } from "@/content/bosses";
-import { sampleGroundHeight, type GroundSurface } from "../world";
+import { groundFor, sampleGroundHeight, terrainLiftAt, type GroundSurface } from "../world";
 import type { Sim } from "../bootstrap";
 import { activeArrowAttribute } from "../abilities";
 import type { BossStore } from "../boss";
@@ -467,8 +467,12 @@ function writePlayerPose(
   const run = world.progression as RunReadState | undefined;
   const input = world.input as { readonly aimYaw: number } | undefined;
   out.x = row?.x ?? run?.playerX ?? 0;
-  out.y = row?.y ?? run?.playerY ?? 0;
   out.z = row?.z ?? run?.playerZ ?? 0;
+  const ground = groundOf(world.stage as { readonly regionId?: string } | undefined);
+  // D-672: the player is drawn on the terrain under it (publish-only).
+  out.y =
+    (row?.y ?? run?.playerY ?? 0) +
+    (ground === undefined ? 0 : terrainLiftAt(ground, out.x, out.z));
   out.rotY = row?.rotY ?? input?.aimYaw ?? 0;
 }
 
@@ -549,26 +553,14 @@ export function renderSnapshotState(sim: Sim): RenderSnapshotState {
   return stateFor(sim);
 }
 
-const groundByRegion = new WeakMap<object, GroundSurface>();
-
-/** The walkable surface of the stage's region (the authored platforms and ramps), or `undefined`. */
+/**
+ * The walkable surface of the stage's region (terrain, platforms and ramps), or `undefined`. The
+ * sim's own `groundFor`, so a drawn body stands on the same ground the sim settles loot on.
+ */
 function groundOf(stage: { readonly regionId?: string } | undefined): GroundSurface | undefined {
   if (stage?.regionId === undefined) return undefined;
   const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
-  if (region === undefined) return undefined;
-  let ground = groundByRegion.get(region);
-  if (ground === undefined) {
-    ground = {
-      floorY: region.floorY,
-      elevation: region.elevation.map((p) => ({
-        ...p.aabb,
-        isRamp: p.isRamp,
-        riseAxis: p.riseAxis,
-      })),
-    };
-    groundByRegion.set(region, ground);
-  }
-  return ground;
+  return region === undefined ? undefined : groundFor(region);
 }
 
 /** Get or create the per-sim row scratch, reused so `collectRows` allocates nothing. */
@@ -609,14 +601,27 @@ function scoutFor(sim: Sim): Scout {
         // An enemy's simulated height stays on the floor (it never blocks on a platform, `07`
         // §4.4), so it is drawn at the surface under it: a walker crossing a raised platform or
         // ramp is on it, not buried inside it. Publish-only; the hash never sees this value.
-        if (
-          made.ground !== undefined &&
-          (made.stores?.get("Enemy") as { has?(i: number): boolean } | undefined)?.has?.(index) ===
-            true &&
-          (made.stores?.get("Boss") as { has?(i: number): boolean } | undefined)?.has?.(index) !==
-            true
-        ) {
-          slot.y = sampleGroundHeight(made.ground, slot.x, slot.z);
+        if (made.ground !== undefined) {
+          const boss =
+            (made.stores?.get("Boss") as { has?(i: number): boolean } | undefined)?.has?.(index) ===
+            true;
+          if (
+            !boss &&
+            (made.stores?.get("Enemy") as { has?(i: number): boolean } | undefined)?.has?.(
+              index,
+            ) === true
+          ) {
+            slot.y = sampleGroundHeight(made.ground, slot.x, slot.z);
+          } else if (
+            boss ||
+            (made.stores?.get("Player") as { has?(i: number): boolean } | undefined)?.has?.(
+              index,
+            ) === true
+          ) {
+            // D-672: a boss or a player keeps its own height (a jump, a platform) and stands on
+            // the terrain under it, not inside a hill.
+            slot.y += terrainLiftAt(made.ground, slot.x, slot.z);
+          }
         }
         slot.rotY = row.rotY ?? 0;
         slot.meshKind = kind;
@@ -739,8 +744,11 @@ function collectRows(
     row.slot = PLAYER_SLOT_INDEX;
     row.handle = handleAt(scout.handles, PLAYER_SLOT_INDEX);
     row.x = run?.playerX ?? 0;
-    row.y = run?.playerY ?? 0;
     row.z = run?.playerZ ?? 0;
+    // D-672: the player is drawn on the terrain under it; the sim height stays on the floor.
+    row.y =
+      (run?.playerY ?? 0) +
+      (scout.ground === undefined ? 0 : terrainLiftAt(scout.ground, row.x, row.z));
     row.rotY = (world.input as { readonly aimYaw: number } | undefined)?.aimYaw ?? 0;
     row.meshKind = ref?.meshKind ?? laneForEntity(stores, PLAYER_SLOT_INDEX, scout.slots);
     row.tint = ref?.tint ?? 0;

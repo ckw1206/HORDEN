@@ -25,6 +25,7 @@
  * by `DamageSystem` on the following step, so no RNG is drawn here (`R-6.10`).
  */
 
+import { EFFECT_KINDS } from "@/content/keys";
 import { idx } from "@/core/ecs";
 import type { EntityHandle } from "@/core/ids";
 import type { World } from "../bootstrap";
@@ -116,6 +117,12 @@ export function applyStatusToEntity(
   return instance;
 }
 
+/** The kinds whose instances expired in the container being advanced, one bit per `EFFECT_KINDS` entry. */
+let expiredMask = 0;
+function markExpired(instance: StatusInstance): void {
+  expiredMask |= 1 << EFFECT_KINDS.indexOf(instance.kind);
+}
+
 /**
  * The `StatusEffectSystem` descriptor (`02` §5.1/§5.3). Its `run` advances and
  * expires containers, then ticks due periodic instances.
@@ -144,7 +151,23 @@ export const StatusEffectSystem: SystemDef = {
       // Expiry is evaluated after damage application each tick, in ascending
       // creation order (R-8.1); the container ticks due periodic instances after
       // its expiry pass (03 §9's within-tick order).
-      container.advanceAndExpire(nowTick, () => undefined);
+      expiredMask = 0;
+      container.advanceAndExpire(nowTick, markExpired);
+      // D-711: tell the render a kind is gone once its last instance expires, so a thawed
+      // monster stops holding its frozen pose while it walks.
+      if (expiredMask !== 0) {
+        for (let k = 0; k < EFFECT_KINDS.length; k += 1) {
+          const kind = EFFECT_KINDS[k]!;
+          if ((expiredMask & (1 << k)) !== 0 && container.countOf(kind) === 0) {
+            sim.events.emit({
+              kind: "StatusExpired",
+              tick: nowTick,
+              targetHandle: handle,
+              statusKind: kind,
+            });
+          }
+        }
+      }
       container.tick(nowTick, hooks);
     });
   },

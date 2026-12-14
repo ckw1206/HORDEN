@@ -279,15 +279,14 @@ describe("R-1.12 Survival boss scaling and enrage", () => {
     expect(advance.difficultyScalar).toBeGreaterThan(1);
   });
 
-  it("R-18.19: a very long Survival run's boss D plateaus at DIFFICULTY_MAX", () => {
-    // `R-18.19`: "`D` is clamped at `DIFFICULTY_MAX`, so a very long Survival run
-    // plateaus rather than diverging numerically." Drive far past the ramp and
-    // assert the ceiling is reached and held — both directions on the clamp.
+  it("R-18.19: a very long Survival run's boss D keeps rising and stays finite", () => {
+    // `R-18.19` (D-711): Survival's `D` has no upper clamp, so a late boss is scaled past
+    // Classic's `DIFFICULTY_MAX` and its `D` is still a finite number.
     const state = newState();
     const farS = SURVIVAL_BOSS_PERIOD_S * 200;
     const advance = stepSurvivalBossCadence(state, "survival", ticks(farS), farS);
 
-    expect(advance.difficultyScalar).toBe(DIFFICULTY_MAX);
+    expect(advance.difficultyScalar).toBeGreaterThan(DIFFICULTY_MAX);
     expect(Number.isFinite(advance.difficultyScalar)).toBe(true);
   });
 

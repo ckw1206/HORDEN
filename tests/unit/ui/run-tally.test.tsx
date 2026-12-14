@@ -156,13 +156,12 @@ describe("run tally: H13 status counts (08 §6.2 note, R-8.3)", () => {
     ]);
   });
 
-  it("an expiry removes one instance; the chip leaves with the last, and never goes negative", () => {
+  it("an expiry means the kind is gone (D-711): the chip leaves, and a new application starts again", () => {
     const t = createRunTally(PLAYER);
     t.ingest(applied(PLAYER, "Burn"));
     t.ingest(applied(PLAYER, "Burn"));
     t.ingest(expired(PLAYER, "Burn"));
-    expect(t.snapshot().statuses).toEqual([{ kind: "Burn", stacks: 1 }]);
-    t.ingest(expired(PLAYER, "Burn"));
+    expect(t.snapshot().statuses).toEqual([]);
     t.ingest(expired(PLAYER, "Burn"));
     expect(t.snapshot().statuses).toEqual([]);
     t.ingest(applied(PLAYER, "Burn"));

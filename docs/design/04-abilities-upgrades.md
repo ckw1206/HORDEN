@@ -397,7 +397,7 @@ Leveling an owned ability is an `AbilityUpgrade` (category, R-10.1). On apply (R
 
 ### 6.4 Ability-upgrade offer generation
 
-An `AbilityUpgrade` offer for ability `A` is generated when `A` is owned, `A.level < A.levelMax`, and (per R-10.6) category prerequisites hold. The offered card's "new level" is `A.level + 1`; the "actual effect" copy is `A.upgradeTrack[A.level]` `effectText` verbatim (08-ui-ux). One `AbilityUpgrade` upgrade record per (ability, level) delta is **not** how this is authored — instead one generic per-ability upgrade record parameterised by `AbilityUpgradeEffect { abilityId }` is drawn, and the level is read at apply time. This keeps the catalogue to eight ability-upgrade records (one per standard ability), not 5×8.
+An `AbilityUpgrade` offer for ability `A` is generated when `A` is owned, `A.level < A.levelMax`, and (per R-10.6) category prerequisites hold. The offered card's "new level" is `A.level + 1`; the "actual effect" copy is `A.upgradeTrack[A.level]` `effectText` verbatim (08-ui-ux). One `AbilityUpgrade` upgrade record per (ability, level) delta is **not** how this is authored — instead one generic per-ability upgrade record parameterised by `AbilityUpgradeEffect { abilityId }` is drawn, and the level is read at apply time. This keeps the catalogue to one ability-upgrade record per ability with a level track, not five per ability (D-711 adds the pool skills' records).
 
 ---
 
@@ -512,7 +512,7 @@ The implementation phase is complete for §7 when **every** row below exists as 
 - [x] `broodroot` (summoner — on-hit capped, draining shield, `summon` tag; no guardian, D-72)
 
 **Other required records**
-- [x] One `AbilityUpgrade` record per standard/starting ability (parameterised, §6.4) — 8 records
+- [x] One `AbilityUpgrade` record per standard/starting ability (parameterised, §6.4) — one per levelled ability (D-711)
 - [x] Attribute upgrades for the five base stats (damage, maxHP, moveSpeed, crit, area) — `ATTRIBUTE_LEVEL_MAX` cap (R-10.8)
 - [x] ≥ 1 `Special` evolution entry (§9)
 - [ ] Fallback pool (`fallback_heal`, `fallback_essence`) — R-9.11
