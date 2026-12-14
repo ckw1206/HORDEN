@@ -34,6 +34,7 @@ import {
   MODEL_BONES_HERO_MAX,
   MODEL_FOOT_TOL_M,
   MODEL_GLTF_MATERIALS_MAX,
+  MODEL_GODDESS_TRIANGLES_MAX,
   MODEL_PLAYER_TRIANGLES_MAX,
 } from "./joints";
 import type { ModelViolation } from "./validate";
@@ -75,8 +76,11 @@ export interface GltfSummary {
   readonly samplerCount?: number;
 }
 
-/** What a model is for: a boss carries extra clips and a larger bone budget (`R-27.5`). */
-export type GltfRole = "enemy" | "hero" | "boss";
+/**
+ * What a model is for: a boss carries extra clips and a larger bone budget, and the goddess has a
+ * hero's clips and skeleton under her own triangle cap (`R-27.5`).
+ */
+export type GltfRole = "enemy" | "hero" | "boss" | "goddess";
 
 /** The parts of a loaded glTF the seam reads; `GLTF` from `GLTFLoader` satisfies it. */
 export interface LoadedGltf {
@@ -143,7 +147,7 @@ export function validateGltfCharacter(
   const wanted =
     context.role === "boss"
       ? [...GLTF_CLIPS, ...GLTF_BOSS_CLIPS]
-      : context.role === "hero"
+      : context.role === "hero" || context.role === "goddess"
         ? [...GLTF_CLIPS, ...GLTF_PLAYER_CLIPS]
         : GLTF_CLIPS;
   for (const clip of wanted) {
@@ -191,6 +195,17 @@ export function validateGltfCharacter(
       "triangles",
       "R-27.5",
       `${summary.triangleCount} triangles exceed ${MODEL_PLAYER_TRIANGLES_MAX}`,
+    );
+  }
+  if (
+    context.role === "goddess" &&
+    summary.triangleCount !== undefined &&
+    summary.triangleCount > MODEL_GODDESS_TRIANGLES_MAX
+  ) {
+    fail(
+      "triangles",
+      "R-27.5",
+      `${summary.triangleCount} triangles exceed ${MODEL_GODDESS_TRIANGLES_MAX}`,
     );
   }
   if (Math.abs(summary.minY) > MODEL_FOOT_TOL_M) {
