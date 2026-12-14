@@ -92,6 +92,7 @@ export const ARMORY_CSS = `
 .hz-v2 .hz-armory-glyph{display:flex;flex-direction:column;gap:2px;padding:var(--hz-space-2);background:var(--hz-cream);border:2px solid var(--hz-ink)}
 .hz-v2 .hz-armory-glyph-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--hz-space-1);margin-top:var(--hz-space-1)}
 .hz-v2 .hz-armory-glyph-actions .hz-btn{white-space:normal;min-height:44px}
+.hz-v2 .hz-armory-batch{display:flex;flex-direction:column;gap:var(--hz-space-1);margin-top:var(--hz-space-3)}
 .hz-v2 .hz-armory-notice{display:flex;justify-content:center;min-height:44px;margin-top:var(--hz-space-3)}
 @media (max-width:1100px){.hz-v2 .hz-armory-chip[data-shape="ink"] i{background:var(--hz-ink);border-radius:50% 50% 50% 0}
 .hz-v2 .hz-armory-body{grid-template-columns:1fr}}

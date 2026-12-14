@@ -177,6 +177,13 @@ export interface ArmoryCardView {
   readonly glyphs: ArmoryGlyphPanel | null;
 }
 
+/** `08` §16.2 — the batch salvage control: the items it would take and its confirm dialog. */
+export interface ArmoryBatchView extends ArmoryActionView {
+  readonly uids: readonly number[];
+  /** The confirm dialog's sentence, while it is open. */
+  readonly confirmMessage: string | null;
+}
+
 export interface ArmoryView {
   readonly classes: readonly {
     readonly id: string;
@@ -185,6 +192,7 @@ export interface ArmoryView {
   }[];
   readonly slots: readonly ArmorySlotView[];
   readonly inventory: readonly ArmoryChip[];
+  readonly batch: ArmoryBatchView;
   /** `n / INVENTORY_CAPACITY`. */
   readonly countText: string;
   readonly over: boolean;
@@ -667,6 +675,65 @@ function glyphPanelOf(
   };
 }
 
+/**
+ * `08` §16.2 — batch salvage takes the shown (unequipped, filtered) items, except any item
+ * upgraded, awakened or holding a glyph; under the All rarity filter only Common and Rare.
+ */
+function batchOf(
+  shown: readonly GearItemView[],
+  profile: ProfileReadModel,
+  state: Pick<ArmoryState, "rarityFilter"> & Partial<Pick<ArmoryState, "batchConfirming">>,
+  t: ArmoryStrings,
+  locale: Locale,
+): ArmoryBatchView {
+  const glyphed = new Set(profile.inventory.glyphs.map((glyph) => glyph.socketedIn));
+  const taken = shown.filter(
+    (item) =>
+      (state.rarityFilter !== null || item.rarity === "common" || item.rarity === "rare") &&
+      item.upgradeLevel === 0 &&
+      item.awakening === 0 &&
+      !glyphed.has(item.uid),
+  );
+  const refund = { ember_shard: 0, aether_core: 0, gold: 0 };
+  for (const item of taken) {
+    const back = refundOf(item);
+    refund.ember_shard += back.ember_shard;
+    refund.aether_core += back.aether_core;
+    refund.gold += back.gold;
+  }
+  const refundText = gearAmountsText(refund, locale);
+  const items = (count: number): string => (count === 1 ? t.itemOne : t.itemMany);
+  const parts = GEAR_RARITIES.flatMap((rarity) => {
+    const count = taken.filter((item) => item.rarity === rarity).length;
+    return count === 0
+      ? []
+      : [
+          fill(t.batchPart, {
+            count: formatNumber(count, locale),
+            rarity: gearRarityWord(rarity, locale),
+          }),
+        ];
+  });
+  return {
+    uids: taken.map((item) => item.uid),
+    enabled: taken.length > 0,
+    label: t.batchSalvage,
+    reason: taken.length > 0 ? null : t.batchNone,
+    amountText:
+      taken.length === 0
+        ? null
+        : fill(t.batchAmount, {
+            count: formatNumber(taken.length, locale),
+            items: items(taken.length),
+            refund: refundText,
+          }),
+    confirmMessage:
+      state.batchConfirming === true && taken.length > 0
+        ? fill(t.batchMessage, { list: parts.join(t.and), refund: refundText })
+        : null,
+  };
+}
+
 /** The whole tab for `state`. */
 export function buildArmoryView(
   state: Pick<
@@ -678,7 +745,8 @@ export function buildArmoryView(
     | "rarityFilter"
     | "rerollIndex"
     | "confirming"
-  >,
+  > &
+    Partial<Pick<ArmoryState, "batchConfirming">>,
   locale: Locale = DEFAULT_LOCALE,
 ): ArmoryView {
   const t = armoryStrings(locale);
@@ -701,7 +769,7 @@ export function buildArmoryView(
     for (const uid of Object.values(set)) held.add(uid);
   }
   const unequipped = profile.inventory.items.filter((item) => !held.has(item.uid));
-  const inventory = unequipped
+  const shown = unequipped
     .filter((item) => {
       if (state.rarityFilter !== null && item.rarity !== state.rarityFilter) return false;
       return state.slotFilter === null || baseItemById(item.baseId)?.slot === state.slotFilter;
@@ -709,8 +777,8 @@ export function buildArmoryView(
     // `08` §16.2: rarity first (best first), then drop order (ascending uid).
     .sort(
       (a, b) => GEAR_RARITIES.indexOf(b.rarity) - GEAR_RARITIES.indexOf(a.rarity) || a.uid - b.uid,
-    )
-    .map((item) => chip(item, state.selectedUid, classId, t, locale));
+    );
+  const inventory = shown.map((item) => chip(item, state.selectedUid, classId, t, locale));
 
   const selected = state.selectedUid === null ? undefined : byUid.get(state.selectedUid);
   return {
@@ -721,6 +789,7 @@ export function buildArmoryView(
     })),
     slots,
     inventory,
+    batch: batchOf(shown, profile, state, t, locale),
     countText: `${formatNumber(unequipped.length, locale)} / ${formatNumber(INVENTORY_CAPACITY, locale)}`,
     over: unequipped.length > INVENTORY_CAPACITY,
     slotFilterText: `${t.filterSlot}: ${
@@ -800,6 +869,14 @@ const DONE_TEXT: {
       trait: traitLabel(done.trait, t, locale),
       level: done.level,
       sub: traitLabel(done.sub, t, locale),
+    });
+  },
+  batchSalvaged: (done, _name, locale) => {
+    const t = armoryStrings(locale);
+    return fill(t.toastBatchSalvaged, {
+      count: formatNumber(done.count, locale),
+      items: done.count === 1 ? t.itemOne : t.itemMany,
+      refund: gearAmountsText(done.refund, locale),
     });
   },
   salvaged: (done, name, locale) =>

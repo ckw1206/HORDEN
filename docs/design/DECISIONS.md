@@ -3699,3 +3699,10 @@
 - **Timing and level, not by ear:** both files were cut from 1.5 s to 0.66 s: the first 60 ms of near-silence go, so the whoosh starts as the shot leaves (the effect's 0.08 s cast phase), its loudest part falls 0.2 to 0.3 s in, mid-flight, and it fades out over the last 0.12 s, about when the 0.5 s flight ends; what followed was over 30 dB down. Gain 0.31 puts it at `cast_fire`'s measured level (the loudest 100 ms, K-weighted, as D-700).
 - **Reversal:** revert the commit.
 
+
+## D-707: Batch salvage in the Armory
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): a 批次分解 button, designed after how other games handle batch salvage. **Amends:** `08` §16.1, §16.2. The id is provisional: it takes the next free number when the branch ships.
+- **Decision:** the inventory window gets a **Batch salvage** control under its grid. It takes the items the grid shows under the current slot and rarity filters, except any item upgraded above +0, awakened or holding a glyph (R-23.40). Under the All rarity filter it takes Common and Rare only; Epic or Ultimate items are taken only when that rarity is the filter. Equipped items are never in the grid. The control shows the count and the summed R-23.7 refund, and always asks first: the dialog names the count of each rarity and the refund, its safe choice first. Each item is one R-23.7 salvage through `HubPort`, in grid order; the batch stops at the first refusal, keeps what it already salvaged, re-reads the profile and names the count in the toast.
+- **Why:** batch salvage in other games is a salvage-by-rarity or salvage-filtered button that protects marked, equipped or invested items and confirms first; Diablo IV's "Salvage All" taking Legendaries and Uniques in its Season 4 change lost players items (https://dexerto.com/diablo/diablo-4-salvage-all-items-change-loot-reborn-2725179), so the high rarities stay out unless chosen. HORDEN has no item lock, so an item the player has invested in (upgrade, awakening, glyph) stands in for one. Reusing the filters and the single-item salvage adds no save field and no port.
+- **Reversal:** revert the commit.
