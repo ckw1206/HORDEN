@@ -7,7 +7,7 @@
  * lobby, 503 relay not configured. Every non-200 body is `{ reason }`, never a secret.
  */
 
-import { mintTurnCredentials } from "./mint";
+import { mintTurnCredentials } from "./mint.ts";
 
 export interface TurnConfig {
   readonly secret: string | null;

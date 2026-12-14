@@ -13,7 +13,7 @@
  * with `SUPABASE_ANON_KEY` as the fallback.
  */
 
-import { handleTurnRequest, parseTurnUrls } from "./handler";
+import { handleTurnRequest, parseTurnUrls } from "./handler.ts";
 
 declare const Deno: {
   env: { get(name: string): string | undefined };

@@ -59,3 +59,6 @@ __pycache__/
 backend/verifier/verifier.env
 backend/relay/relay.env
 backend/relay/certs/
+
+# The temporary copy for deploying an Edge Function (backend/README.md "Co-op relay" step 4).
+/supabase/
