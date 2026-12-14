@@ -92,9 +92,13 @@ export function treeAllocationLegal(classId: string, nodes: TreeAllocation): boo
   return bought === total;
 }
 
+/** Every gear slot in the content tables: weapon, armour pieces and accessories. */
+const GEAR_SLOT_COUNT = new Set(BASE_ITEMS.map((b) => b.slot)).size;
+
 /** Structural check of the claimed gear against the content tables. */
 export function gearLegal(header: RunTapeHeader, classId: string): boolean {
-  if (header.gear.length > 5) return false;
+  // One item per slot, checked below; a full set is every slot a class can fill (accessories too).
+  if (header.gear.length > GEAR_SLOT_COUNT) return false;
   const slots = new Set<string>();
   for (const item of header.gear as unknown as Array<Record<string, unknown>>) {
     const base = BASE_ITEMS.find((b) => b.id === item["baseId"]);
