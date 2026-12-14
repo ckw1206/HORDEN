@@ -66,7 +66,8 @@ const ATTACK_CUES: Readonly<Record<string, AttackCues>> = {
 
 /**
  * Skills whose sound is not their kind's (`R-31.18`): the bow's arrows, the poisons, the
- * thrown blades, the eruptions, and the Mage's storm and ice bloom. A missing side keeps the
+ * thrown blades, the eruptions, and the Mage's
+ * fireballs, storm and ice bloom. A missing side keeps the
  * table's cue.
  */
 const ATTACK_CUE_OVERRIDES: Readonly<Record<string, Partial<AttackCues>>> = {
@@ -79,6 +80,7 @@ const ATTACK_CUE_OVERRIDES: Readonly<Record<string, Partial<AttackCues>>> = {
   thornline_eruption: { cast: "cast_heavy", hit: "hit_slam" },
   sundering_arc: { hit: "hit_slam" },
   pyre_cataclysm: { hit: "hit_explosion" },
+  ember_mote: { cast: "cast_ember" },
   thunderfall: { cast: "cast_thunder" },
   glacial_bloom: { cast: "cast_glacial" },
 };

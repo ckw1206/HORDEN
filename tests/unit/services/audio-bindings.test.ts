@@ -92,7 +92,7 @@ describe("R-31.12 which cue a hit and a cast play", () => {
     swiftshot: ["cast_bow", "hit_arrow"],
     skyfall_volley: ["cast_bow", "hit_arrow"],
     cinder_bolt: ["cast_fire", "hit_fire"],
-    ember_mote: ["cast_fire", "hit_fire"],
+    ember_mote: ["cast_ember", "hit_fire"],
     inferno_maelstrom: ["cast_fire", "hit_fire"],
     flame_nova: ["cast_fire", "hit_explosion"],
     pyre_cataclysm: ["cast_ultimate", "hit_explosion"],
