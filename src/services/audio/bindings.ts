@@ -202,7 +202,15 @@ export const EVENT_BINDINGS: Readonly<Partial<Record<EventKind, EventBinding>>> 
   }),
   LootCollected: single("loot_pickup", (_event, ctx) => playPlain(ctx, "loot_pickup")),
   GoldMerged: single("loot_pickup", (_event, ctx) => playPlain(ctx, "loot_pickup")),
-  LevelUpOffered: single("stinger_level_up", (_event, ctx) => playPlain(ctx, "stinger_level_up")),
+  // The cards are dealt as the stinger plays; the deal is on the UI bus, so it sounds even with
+  // the music slider down (`R-31.15`, `09` §9.3).
+  LevelUpOffered: {
+    cues: ["stinger_level_up", "card_deal"],
+    play(_event, ctx) {
+      playPlain(ctx, "stinger_level_up");
+      playPlain(ctx, "card_deal");
+    },
+  },
   AbilityEvolved: single("stinger_level_up", (_event, ctx) => playPlain(ctx, "stinger_level_up")),
   UpgradeApplied: single("upgrade_chosen", (_event, ctx) => playPlain(ctx, "upgrade_chosen")),
   RunEnded: {

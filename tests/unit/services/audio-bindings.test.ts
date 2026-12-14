@@ -284,6 +284,7 @@ describe("R-31.15 events to cues", () => {
     fire({ kind: "RunEnded", tick: 1, outcome: "abandoned", runTimeS: 1 }, ctx);
     expect(played.map((p) => p.cue)).toEqual([
       "stinger_level_up",
+      "card_deal",
       "upgrade_chosen",
       "stinger_victory",
       "stinger_defeat",
