@@ -871,6 +871,8 @@ export function createSim(deps: SimDeps): Sim {
     terminationScratch: createTerminationScratch(),
     systemScratch: createSystemScratch(),
     perf: createPerfCounterChannel().sink,
-    ...(deps.config.mode === "defense" ? { defense: createDefenseState() } : {}),
+    ...(deps.config.mode === "defense"
+      ? { defense: createDefenseState(deps.config.playerCount ?? 1) }
+      : {}),
   };
 }

@@ -9,6 +9,7 @@ import {
   BRANCH_LEAD_CAP,
   DEFENSE,
   DEFENSE_ARCHETYPES,
+  GODDESS,
   KINDLING,
   OMENS,
   TIER_COSTS,
@@ -19,7 +20,13 @@ import {
   roundDifficulty,
   roundPlan,
 } from "@/content/defense";
-import { applyDefenseCommand, buyRefusal, kindlingRefusal } from "@/sim/defense/commands";
+import {
+  applyDefenseCommand,
+  buyRefusal,
+  kindlingRefusal,
+  reviveCost,
+  reviveRefusal,
+} from "@/sim/defense/commands";
 import { deriveStats } from "@/sim/defense/effects";
 import { createDefenseState, defenseHash, prepSecondsLeft } from "@/sim/defense/state";
 import { ENEMY_DEFS } from "@/content/enemies";
@@ -49,6 +56,12 @@ describe("content/defense tables", () => {
       expect(plan.d).toBeGreaterThanOrEqual(0.8);
       expect(roundDifficulty(r)).toBeLessThanOrEqual(6);
     }
+  });
+
+  it("releases the base plan times the count multiplier, at least twice the old base (D-706)", () => {
+    expect(DEFENSE.countMult).toBeGreaterThanOrEqual(2);
+    expect(roundPlan(1).count).toBe(Math.round(14 * DEFENSE.countMult));
+    expect(roundPlan(5).count).toBe(Math.round(36 * DEFENSE.countMult));
   });
 
   it("marks elite rounds 3/8/13/18 and boss rounds 5/10/15/20", () => {
@@ -151,6 +164,30 @@ describe("altar commands", () => {
     expect(b.round).toBe(DEFENSE.rounds + 1);
     expect(b.phase).toBe("PREP");
     expect(b.pendingEnd).toBeNull();
+  });
+
+  it("revives a fallen hero in the prep at a doubling price, Grace tier 2 discounting it (D-706)", () => {
+    const s = rich();
+    expect(reviveRefusal(s)).toBe("noneDown");
+    s.down = 2;
+    const first = reviveCost(s);
+    expect(first).toBe(GODDESS.reviveCosts[0]);
+    expect(applyDefenseCommand(s, { kind: "revive" })).toBeNull();
+    expect(s.devotion).toBe(5000 - first);
+    expect(s.revivePending).toBe(1);
+    expect(reviveCost(s)).toBe(GODDESS.reviveCosts[1]);
+    expect(applyDefenseCommand(s, { kind: "revive" })).toBeNull();
+    // Both fallen heroes are already bought back.
+    expect(reviveRefusal(s)).toBe("noneDown");
+    s.down = 3;
+    s.tiers[BRANCHES.indexOf("grace")] = 2;
+    expect(reviveCost(s)).toBe(Math.round(GODDESS.reviveCosts[2]! * 0.7));
+    s.revivesBought = 99;
+    expect(reviveCost(s)).toBe(Math.round(GODDESS.reviveCosts.at(-1)! * 0.7));
+    s.devotion = 10;
+    expect(reviveRefusal(s)).toBe("poor");
+    s.phase = "ASSAULT";
+    expect(applyDefenseCommand(s, { kind: "revive" })).toBe("wrongPhase");
   });
 
   it("skips the prep, which then reports no seconds left", () => {

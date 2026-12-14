@@ -70,7 +70,7 @@ export function deriveStats(s: DefenseState): Derived {
     clearHeal: sumTo(TREE.bounty.clearHealPct, bou),
     selfRegenPerS: sumTo(TREE.grace.selfRegenPerS, gra),
     auraRegenPerS: sumTo(TREE.grace.auraRegenPerS, gra),
-    reviveMult: 1 - sumTo(TREE.grace.reviveFasterPct, gra),
+    reviveMult: 1 - sumTo(TREE.grace.reviveDiscountPct, gra),
     sanctuaryRegenPerS: GODDESS.sanctuaryRegenPerS * (1 + sumTo(TREE.grace.sanctuaryMult, gra)),
     hasStarfall: rad >= 5,
     hasDome: aeg >= 5,

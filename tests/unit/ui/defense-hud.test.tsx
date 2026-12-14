@@ -32,7 +32,10 @@ function view(patch: Partial<DefenseUiView> = {}): DefenseUiView {
     omen: -1,
     elite: false,
     boss: false,
-    heroDownSeconds: 0,
+    watching: 0,
+    fallen: 0,
+    reviveCost: 250,
+    canRevive: false,
     lanesMask: 0b0111,
     carried: 0,
     anchorsLeft: 0,
@@ -105,9 +108,22 @@ describe("goddess bar and altar", () => {
     expect(html).toContain("Vow of Wrath");
   });
 
-  it("shows the hero's return countdown", () => {
-    const html = plain(renderToString(<GoddessBar view={view({ heroDownSeconds: 7 })} t={t} />));
-    expect(html).toContain("returns in 7s");
+  it("shows which teammate a fallen hero watches (D-706)", () => {
+    const html = plain(renderToString(<GoddessBar view={view({ watching: 2 })} t={t} />));
+    expect(html).toContain("watching player 2");
+    expect(plain(renderToString(<GoddessBar view={view()} t={t} />))).not.toContain("hero-down");
+  });
+
+  it("offers a revive at the altar only while a hero is down, on key 0 (D-706)", () => {
+    expect(plain(renderToString(<AltarPanel view={view()} t={t} send={vi.fn()} />))).not.toContain(
+      'data-testid="revive"',
+    );
+    expect(altarCommandForKey("Digit0", view())).toBeNull();
+    const down = view({ fallen: 1, canRevive: true });
+    const html = plain(renderToString(<AltarPanel view={down} t={t} send={vi.fn()} />));
+    expect(html).toContain('data-testid="revive"');
+    expect(html).toContain("250 Devotion");
+    expect(altarCommandForKey("Digit0", down)).toEqual({ kind: "revive" });
   });
 
   it("lists the four branches with cost and keys, disables what cannot be bought, and has the Draught", () => {

@@ -76,6 +76,14 @@ export interface DefenseRenderView {
    */
   readonly marks: Float32Array;
   readonly markCount: number;
+  /**
+   * D-706: while the local hero (player 0) is down, the player index of the living teammate the
+   * camera follows, and where that teammate stands; `-1` while the hero is up or nobody is.
+   */
+  readonly watching: number;
+  readonly watchX: number;
+  readonly watchY: number;
+  readonly watchZ: number;
 }
 
 export interface RenderSnapshot {

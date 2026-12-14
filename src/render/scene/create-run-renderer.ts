@@ -1496,7 +1496,12 @@ function assemble(
         bossMemo.x,
         bossMemo.z,
       );
-      const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
+      // D-706: a fallen hero's camera follows the teammate it watches.
+      const watch = snapshot.defense;
+      const pose =
+        watch !== undefined && watch.watching >= 0
+          ? rig.update(dtSeconds, watch.watchX, watch.watchY, watch.watchZ, aimYaw, aimPitch)
+          : rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
       if (Math.abs(camera.fov - pose.fovDeg) > 1e-3) {
         camera.fov = pose.fovDeg;
         camera.updateProjectionMatrix();

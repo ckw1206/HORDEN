@@ -16,6 +16,7 @@ const CODE_OF: Readonly<Record<Kind, number>> = {
   skipPrep: 2,
   vow: 3,
   kindle: 4,
+  revive: 5,
 };
 
 const OPERAND: Readonly<Record<Kind, (c: never) => number>> = {
@@ -24,6 +25,7 @@ const OPERAND: Readonly<Record<Kind, (c: never) => number>> = {
   skipPrep: () => 0,
   vow: (c: { index: number }) => c.index + 1,
   kindle: (c: { endless: boolean }) => (c.endless ? 1 : 0),
+  revive: () => 0,
 };
 
 const BUILD: ReadonlyArray<(arg: number) => DefenseUiCommand> = [
@@ -32,6 +34,7 @@ const BUILD: ReadonlyArray<(arg: number) => DefenseUiCommand> = [
   () => ({ kind: "skipPrep" }),
   (arg) => ({ kind: "vow", index: arg - 1 }),
   (arg) => ({ kind: "kindle", endless: arg === 1 }),
+  () => ({ kind: "revive" }),
 ];
 
 export function altarToTape(command: DefenseUiCommand): Coded {

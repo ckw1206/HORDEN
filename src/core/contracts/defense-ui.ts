@@ -35,8 +35,12 @@ export interface DefenseUiView {
   readonly omen: number;
   readonly elite: boolean;
   readonly boss: boolean;
-  /** Seconds until the downed hero returns, 0 when up. */
-  readonly heroDownSeconds: number;
+  /** D-706: while the local hero is down, the player number (from 1) it watches; 0 when up. */
+  readonly watching: number;
+  /** Heroes down and not yet bought back, the next revive's price and whether it can be bought now. */
+  readonly fallen: number;
+  readonly reviveCost: number;
+  readonly canRevive: boolean;
   readonly lanesMask: number;
   /** True after round 20: the vigil can be banked or staked. */
   readonly kindle: boolean;
@@ -56,4 +60,5 @@ export type DefenseUiCommand =
   | { readonly kind: "kindling" }
   | { readonly kind: "skipPrep" }
   | { readonly kind: "vow"; readonly index: number }
-  | { readonly kind: "kindle"; readonly endless: boolean };
+  | { readonly kind: "kindle"; readonly endless: boolean }
+  | { readonly kind: "revive" };

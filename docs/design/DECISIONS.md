@@ -3690,4 +3690,16 @@
 - **Jump:** no file in the repo fits a jump (the cloth, belt, knife, footstep and menu sounds were the candidates), so the `jump` cue, its R-31.11 detection and `AUDIO_JUMP_RISE_MPS` are removed; a jump is silent.
 - **Names:** every Kenney file is renamed for what it plays, kept in its pack folder so each pack's licence still sits beside it (`impact/hit-light-1.ogg`, `ui/click-1.ogg`, `jingle/victory-1.ogg`); a file two cues share is named for its sound (`impact/wood-knock-1.ogg`, `impact/heavy-plate-1.ogg`, `ui/confirm-1.ogg`, `ui/chime-1.ogg`). The contents are unchanged.
 - **Not done:** the Mage's basic attack (燼火微光, `ember_mote`) was to pick between two files named fireball_1 and fireball_2; neither is in the repo or was supplied, so it keeps `cast_fire`.
+
+## D-706: In the vigil a fallen hero stays down; the team buys revives; rounds carry twice the monsters
+
+- **Date:** 2026-12-14. **Source:** owner feedback (Kyle) on 0.3.0: every player was dead in goddess mode and the round kept going; a teammate who dies while others live should be brought back at the next round for an expensive cost and watch a living teammate's camera; the monsters per round were too few, "double it or even make it more". **Amends:** D-682's hero rule (a fall was a revive at the shrine after 8 s, +2 s per fall, cap 20 s, costing her 5% of her health).
+- **Cause of the bug:** a lethal hit on the hero enters `DYING` in the damage pass (`R-7.6`), and D-682's shrine revive only caught a hero at 0 health that was not yet dying, so a real death was never seen: the hero lay dead and the vigil ran on. Its test set the health to 0 directly and missed this.
+- **Decision:**
+  - A hero who reaches 0 health with a teammate still up is downed by D-680's co-op rule and stays down: D-680's revive-by-standing-near is off in a defense run. When nobody is left up (a solo hero's fall, or the last co-op hero's), the vigil is lost and the run ends through the usual results flow. A fall no longer costs her health.
+  - In a prep the team may buy a revive at the altar (key 0, command `revive`, tape code 5) while a hero is down: `GODDESS.reviveCosts` Devotion, 250 / 500 / 1000 / 2000 / 4000 for the run's first to fifth, the last entry after that; Grace tier 2's 30% now discounts it (it shortened the shrine wait before). The hero rises on the next tick at the shrine, at full health, with 2 s of invulnerability.
+  - While the local hero (player 0) is down, the camera follows the first teammate still up and the HUD says which player it watches (`DefenseRenderView.watching`, `DefenseUiView.watching`). Cycling between teammates is not built.
+  - Each round releases its D-682 plan times `DEFENSE.countMult` = 2, still capped at `DEFENSE.maxAlive` - 20 and at 250 alive. A co-op run's defense state now gets the run's player count, so `coopScale` applies.
+- **Balance:** bot, mid build, Emberling, Normal, 4 seeds: `spread` reached rounds 17-19 (mean 18.0) at 1x and 7-11 (mean 8.8) at 2x; `aegis` 11-13 (12.0) at 1x and 8-9 (8.3) at 2x. No policy clears at either. More than 2x was not tried: the bot already falls about twice as early.
+- **Not built:** the lockstep layer does not run a networked co-op game yet and render draws no teammates, so the co-op parts are proven in the sim and its tests only.
 - **Reversal:** revert the commit.

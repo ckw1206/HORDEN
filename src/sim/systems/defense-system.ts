@@ -1,13 +1,12 @@
 /**
  * `sim/systems/defense-system` — the registered `DefenseSystem` (D-682), the round loop of Vigil of
  * Solenne. It runs only in a `defense` run (`sim.defense` is set), at key 1040: after the damage
- * row has applied this tick's hits and before the health row can put the hero into `DYING`, so the
- * hero is held and revived rather than lost, and the goddess's hits and bolts queue for the next
- * damage pass.
+ * row has applied this tick's hits and before the health row, so a fallen hero is seen the tick it
+ * falls, and the goddess's hits and bolts queue for the next damage pass.
  *
  * The state is `sim/defense/state`; the numbers are `content/defense`; the commands are
  * `sim/defense/commands`. This file is the per-tick driver: phase machine, releases, her attacks and
- * the monsters' hits on her, Devotion and the hero's downed state.
+ * the monsters' hits on her, Devotion, and the heroes' falls and paid revives (D-706).
  *
  * Determinism (`AGENTS.md` §4): integer tick arithmetic, the spawn stream for scatter and archetype
  * draws, the event stream for omen and vow draws, ascending-index walks. No clock, no `Math.random`.
@@ -29,7 +28,7 @@ import {
 import { loadRegion } from "@/content/maps";
 import { idx } from "@/core/ecs";
 import { sinCosOf, type SinCos } from "@/core/math";
-import type { EnemyDefId } from "@/core/ids";
+import type { EnemyDefId, EntityHandle } from "@/core/ids";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim } from "../bootstrap";
 import { baseArchetypeCode } from "../combat";
@@ -49,7 +48,7 @@ import {
 import { setGoddessPull, setGoddessSkillHit } from "../defense/pull";
 import { deriveStats, roundMultipliers } from "../defense/effects";
 import { NO_TICK, type DefenseState } from "../defense/state";
-import { playerHandleOf, healPlayer } from "../player";
+import { isPlayerDown, playerHandleOf, healPlayer } from "../player";
 import { Promotion } from "../spawn/elite-promotion";
 import { SPAWN_MAX_SPAWNS_PER_TICK } from "../spawn/spawn-director";
 import { enemiesAlive } from "../spawn/spawn-drain";
@@ -430,46 +429,62 @@ function pierce(sim: Sim, first: number, n: number, damage: number, transforms: 
   }
 }
 
-/** The hero: held at the shrine when downed, revived on time, healed in the sanctuary. */
-function heroStep(sim: Sim, s: DefenseState): void {
+/** Where a revived hero stands: at the shrine, beside her. */
+const SHRINE_DX = 3.5;
+
+/** Raise fallen heroes, lowest index first, for the revives bought at the altar (D-706). */
+function raiseFallen(sim: Sim, s: DefenseState): void {
+  const { world } = sim;
+  const run = world.progression;
+  const store = healthStoreFor(world);
+  const lead = playerHandleOf(world);
+  for (let k = 0; k < run.coDown.length && s.revivePending > 0; k += 1) {
+    if (!isPlayerDown(run, k)) continue;
+    const body = k === 0 ? run : run.coPlayers[k - 1]!;
+    const h = k === 0 ? lead : run.coPlayers[k - 1]!.handle;
+    const record = h === undefined ? undefined : store.peek(h as EntityHandle);
+    if (record !== undefined) {
+      record.health = record.maxHealth;
+      setInvulnerable(record, world.tick + TICKS_PER_SECOND * 2);
+    }
+    run.coDown[k] = -1;
+    body.playerX = s.gx + SHRINE_DX;
+    body.playerZ = s.gz + SHRINE_DX;
+    body.playerVelX = 0;
+    body.playerVelZ = 0;
+    s.revivePending -= 1;
+    s.down -= 1;
+  }
+  s.revivePending = 0;
+}
+
+/**
+ * The heroes (D-706): a fallen co-op hero stays down (`sim/systems/coop-down`) until the team buys a
+ * revive at the altar; when nobody is left up, the vigil is lost. The lead hero alone reaches health
+ * 0 only then: with a teammate up, `downCoopPlayer` holds it at 1 instead. Returns true when the
+ * vigil fell this tick.
+ */
+function heroStep(sim: Sim, s: DefenseState): boolean {
   const { world } = sim;
   const handle = playerHandleOf(world);
-  if (handle === undefined) return;
+  if (handle === undefined) return false;
   const record = healthStoreFor(world).peek(handle);
-  if (record === undefined) return;
+  if (record === undefined) return false;
   const run = world.progression;
+  if (record.health <= 0) {
+    s.heroDeaths += 1 + run.coPlayers.length - s.down;
+    s.down = 1 + run.coPlayers.length;
+    s.phase = "OVER";
+    s.pendingEnd = "lost";
+    return true;
+  }
+  let down = 0;
+  for (let k = 0; k < run.coDown.length; k += 1) if (isPlayerDown(run, k)) down += 1;
+  if (down > s.down) s.heroDeaths += down - s.down;
+  s.down = down;
+  if (s.revivePending > 0) raiseFallen(sim, s);
+  if (isPlayerDown(run, 0)) return false;
   const d = deriveStats(s);
-  const tick = world.tick;
-  if (s.heroDownUntil !== NO_TICK) {
-    run.playerX = s.gx + 3.5;
-    run.playerZ = s.gz + 3.5;
-    run.playerVelX = 0;
-    run.playerVelZ = 0;
-    if (tick >= s.heroDownUntil) {
-      s.heroDownUntil = NO_TICK;
-      record.health = record.maxHealth;
-      setInvulnerable(record, tick + TICKS_PER_SECOND * 2);
-    } else {
-      record.health = Math.max(1, record.health);
-      setInvulnerable(record, s.heroDownUntil + 1);
-    }
-    return;
-  }
-  if (record.health <= 0 && record.dyingUntilTick === NO_TICK) {
-    // Downed, not dead: the goddess pays a price and the hero returns to the shrine.
-    s.heroDeaths += 1;
-    const secs = Math.min(
-      GODDESS.reviveCapS,
-      (GODDESS.reviveBaseS + GODDESS.revivePerDeathS * (s.heroDeaths - 1)) * d.reviveMult,
-    );
-    s.heroDownUntil = tick + Math.round(secs * TICKS_PER_SECOND);
-    record.health = 1;
-    setInvulnerable(record, s.heroDownUntil + 1);
-    run.playerX = s.gx + 3.5;
-    run.playerZ = s.gz + 3.5;
-    hurtGoddess(sim, s, s.goddessMaxHp * 0.05);
-    return;
-  }
   const dx = run.playerX - s.gx;
   const dz = run.playerZ - s.gz;
   const d2 = dx * dx + dz * dz;
@@ -477,6 +492,7 @@ function heroStep(sim: Sim, s: DefenseState): void {
   if (d2 <= GODDESS.sanctuaryRadiusM * GODDESS.sanctuaryRadiusM) regen += d.sanctuaryRegenPerS;
   if (d2 <= 144) regen += d.auraRegenPerS;
   if (regen > 0) healPlayer(world, (record.maxHealth * regen) / TICKS_PER_SECOND, 1);
+  return false;
 }
 
 /** The Dawn Bonus, round-clear Devotion and interest, then the next phase. */
@@ -546,13 +562,13 @@ export function stepDefense(sim: Sim, s: DefenseState): void {
   if (s.phase === "OVER") return;
   const plan = roundPlan(s.round, s.players);
   const tick = sim.world.tick;
-  heroStep(sim, s);
+  if (heroStep(sim, s)) return;
   stepField(
     s,
     tick,
     sim.world.progression.playerX,
     sim.world.progression.playerZ,
-    s.heroDownUntil === NO_TICK,
+    !isPlayerDown(sim.world.progression, 0),
   );
   collectKillDevotion(sim, s, plan.elite);
   if (s.phase === "PREP") {

@@ -91,6 +91,7 @@ import { baseArchetypeCode } from "../combat";
 import { POOL_CAPACITIES } from "../ecs/pools";
 import { PORTAL_TOTAL_TICKS } from "../stage";
 import { boltRangeM } from "../defense";
+import { isPlayerDown } from "../player";
 import type { Projectile } from "../combat";
 import type { OrbState } from "../progression";
 import type { LootPickup } from "../loot";
@@ -1142,6 +1143,10 @@ function fillDefenseView(sim: Sim, out: RenderSnapshot): void {
       lanesMask: 1,
       marks: new Float32Array(MAX_MARKS * 4),
       markCount: 0,
+      watching: -1,
+      watchX: 0,
+      watchY: 0,
+      watchZ: 0,
     } as { -readonly [K in keyof DefenseRenderView]: DefenseRenderView[K] });
   view.x = d.gx;
   view.z = d.gz;
@@ -1162,6 +1167,20 @@ function fillDefenseView(sim: Sim, out: RenderSnapshot): void {
   view.gateR = d.gateR;
   view.lanesMask = defenseLanesMask(d.round, d.players);
   view.markCount = fillMarks(d, sim.world.tick, view.marks);
+  // D-706: a fallen hero watches the first teammate still up.
+  const run = sim.world.progression;
+  view.watching = -1;
+  if (isPlayerDown(run, 0)) {
+    for (let k = 1; k < run.coDown.length; k += 1) {
+      if (isPlayerDown(run, k)) continue;
+      const mate = run.coPlayers[k - 1]!;
+      view.watching = k;
+      view.watchX = mate.playerX;
+      view.watchY = mate.playerY;
+      view.watchZ = mate.playerZ;
+      break;
+    }
+  }
   out.defense = view;
 }
 

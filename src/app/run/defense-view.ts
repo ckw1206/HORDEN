@@ -13,7 +13,10 @@ import {
   kindlingRefusal,
   prepSecondsLeft,
   brazierLit,
+  reviveCost,
+  reviveRefusal,
 } from "@/sim/defense";
+import { isPlayerDown } from "@/sim/player";
 import { enemiesAlive } from "@/sim/spawn";
 
 export function buildDefenseView(sim: Sim): DefenseUiView | null {
@@ -52,8 +55,10 @@ export function buildDefenseView(sim: Sim): DefenseUiView | null {
     omen: s.omen,
     elite: plan.elite,
     boss: plan.boss,
-    heroDownSeconds:
-      s.heroDownUntil < 0 ? 0 : Math.max(0, Math.ceil((s.heroDownUntil - tick) / 60)),
+    watching: watchedPlayer(sim),
+    fallen: s.down - s.revivePending,
+    reviveCost: reviveCost(s),
+    canRevive: reviveRefusal(s) === null,
     lanesMask: lanes,
     kindle: s.phase === "KINDLE",
     roundsCleared: s.roundsCleared,
@@ -63,6 +68,14 @@ export function buildDefenseView(sim: Sim): DefenseUiView | null {
     braziersLit: [0, 1, 2, 3].filter((lane) => brazierLit(s, lane, tick)).length,
     live: sim.world.run.phase === "RUN_ACTIVE",
   };
+}
+
+/** The player number (from 1) a fallen local hero watches: the first teammate up; 0 when up. */
+function watchedPlayer(sim: Sim): number {
+  const run = sim.world.progression;
+  if (!isPlayerDown(run, 0)) return 0;
+  for (let k = 1; k < run.coDown.length; k += 1) if (!isPlayerDown(run, k)) return k + 1;
+  return 0;
 }
 
 /** A string that changes exactly when something the view shows does; cheap to compare per frame. */
@@ -84,7 +97,10 @@ export function defenseViewKey(v: DefenseUiView | null): string {
     v.vowOffer.join(","),
     v.vow,
     v.omen,
-    v.heroDownSeconds,
+    v.watching,
+    v.fallen,
+    v.reviveCost,
+    v.canRevive ? 1 : 0,
     v.carried,
     v.anchorsLeft,
     v.braziersLit,

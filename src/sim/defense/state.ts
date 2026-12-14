@@ -43,9 +43,12 @@ export interface DefenseState {
   boltTicks: number;
   pulseTicks: number;
   starfallTicks: number;
-  /** The hero is down until this tick, or `-1`. */
-  heroDownUntil: number;
+  /** Players fallen right now, and every fall of the run (D-706). */
+  down: number;
   heroDeaths: number;
+  /** Revives bought and not yet applied, and revives bought in the run (the next one's price). */
+  revivePending: number;
+  revivesBought: number;
   /** Vow offer for the coming prep (ids' indices into `VOWS`, or empty) and the vow in force, or -1. */
   vowOffer: number[];
   vowActive: number;
@@ -120,8 +123,10 @@ export function createDefenseState(players = 1): DefenseState {
     boltTicks: 0,
     pulseTicks: Math.round(GODDESS.pulseIntervalS * 60),
     starfallTicks: Math.round(TREE.radiance.starfallIntervalS * 60),
-    heroDownUntil: NO_TICK,
+    down: 0,
     heroDeaths: 0,
+    revivePending: 0,
+    revivesBought: 0,
     vowOffer: [],
     vowActive: -1,
     omen: -1,
@@ -192,8 +197,10 @@ export function defenseHash(s: DefenseState): number {
   mix(s.killsSeen);
   mix(s.released);
   mix(s.planned);
-  mix(s.heroDownUntil);
+  mix(s.down);
   mix(s.heroDeaths);
+  mix(s.revivePending);
+  mix(s.revivesBought);
   mix(s.vowActive);
   mix(s.omen);
   mix(s.roundsCleared);
