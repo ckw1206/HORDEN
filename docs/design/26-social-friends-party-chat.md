@@ -88,6 +88,17 @@ No history outside a lobby: this is lobby and in-run chat, not a global channel 
 Realtime: `postgres_changes` INSERT on `lobby_chat` filtered by `lobby_id`, RLS: members only. Blocked senders'
 rows are filtered on the client from the block list as well, because Realtime cannot join `social_blocks`.
 
+### 3.4 `0011_friend_chat.sql` (friend messages and game news, D-707)
+
+`friend_messages(id, sender, recipient, body 1..200, created_at, read_at)`: a member of the pair can select a row; nothing
+is written directly. RPCs: `friend_chat_send(p_friend, p_body)` (accepted friends, not blocked, not banned; the lobby
+chat's stripping, length, rate and duplicate rules; the last 200 per pair kept), `friend_chat_history(p_friend, p_after)`
+(the last 50 after the cursor, oldest first; marks the friend's messages to the caller as read; `null` when not friends),
+`friend_chat_unread()` (per friend: count, newest preview and time), `friend_chat_report(p_message, p_reason)` (into
+`social_reports`). Ending a friendship or blocking deletes the pair's messages. `system_notices(id, title, body, title_zh,
+body_zh, created_at, expires_at)` is written by the owner in the Table editor and read with `system_notices_list()`
+(the last 20 not expired). `friend_messages` is in the Realtime publication; the client also polls.
+
 ## 4. Client structure
 
 - `src/services/social` (new, imports no sim, content or ui): `SocialClient` interface (profile, requests,
@@ -102,21 +113,27 @@ rows are filtered on the client from the block list as well, because Realtime ca
 
 ## 5. UI flows
 
-1. **Camp:** a "Friends" button next to "Play together" (badge = pending requests plus invites). Not shown without cloud.
-2. **Friends window** (modal, same chrome as the lobby window): header with the player's handle and a
-   copyable friend code (`ABCD-EFGH`); an "Add friend" field accepting a handle or a code; tabs **Friends / Requests
-   / Blocked**. A friend row: status dot (online, in lobby, in run, offline), handle, last seen when offline, and
-   the actions menu (Invite, Remove, Block). Requests rows: Accept / Decline; outgoing: Cancel.
+1. **Camp:** a "Friends" button next to "Play together" (badge = pending requests, invites and unread messages). Not shown without cloud.
+2. **Friends window** (modal, same chrome as the lobby window; D-707): the bar shows how many friends are online. It opens
+   on the **Friends** tab: online friends first, then offline, each row a status dot, handle, status, a Message button
+   (with the unread count) and a "…" menu (Remove, Block). **Requests** holds lobby invites and friend requests (Accept /
+   Decline; outgoing: Cancel); **Blocked** holds Unblock. The foot holds "Add friend" (a handle or a code) and, small,
+   the player's name, friend code (`ABCD-EFGH`) and "New code". Message opens the conversation in the same window: Back,
+   the friend's status, and the lobby chat panel (Report, Mute, Block per line). Escape goes back, then closes.
    First open without a handle shows the one-line "choose a name" step (the leaderboard profile call).
-3. **Party lobby** (slice 2): the existing lobby window gains an "Invite friends" section listing online friends
+3. **Notification center** (D-707): a bell in the hub's top bar, before the language menu, with a red count of invites,
+   requests, unread messages and unseen game news ("99+" past 99). It opens a list in that order, newest news last, each
+   with its action (Join / Decline, Accept / Decline, Reply), a time as digits, and a Friends button; closing it marks the
+   news seen. The invite toast shows while the list and the window are closed.
+4. **Party lobby** (slice 2): the existing lobby window gains an "Invite friends" section listing online friends
    (greyed when in a run), an Invite button per friend, and the invitee sees a toast "X invited you to a
    lobby: Join / Decline" anywhere in the Camp. Ready-up and host-start are unchanged (host starts when
    everyone is ready, §16). The lobby window shows each member's hero and ready state as today.
-4. **Chat** (slice 3): in the lobby window a message list (last 50, newest at the bottom), an input
+5. **Chat** (slice 3): in the lobby window a message list (last 50, newest at the bottom), an input
    (Enter sends, 200 character counter), and per-message actions (Mute, Block, Report). In a run, a compact overlay: Enter
    opens the input (movement and skills are suspended while it has focus), messages fade after 8 s, `Esc` closes. A mute is
    local to the session; a block is the server list. A "Chat: on / off" setting hides it entirely.
-5. **Errors** are keys (`notFound`, `rateLimited`, `full`, ...) mapped in the strings, never raw server text.
+6. **Errors** are keys (`notFound`, `rateLimited`, `full`, ...) mapped in the strings, never raw server text.
 
 ## 6. Moderation and abuse limits
 
@@ -126,7 +143,7 @@ reaching the blocker), mute (local), report (stored for the owner, rate-limited 
 built: a naive list is easy to evade and mangles names; the report table is the signal. The owner can ban through the
 existing `leaderboard_ban` flag: `chat_send` rejects banned users and a banned player cannot create a social profile. The privacy
 page needs a paragraph: friend list and presence visible to friends, chat stored for the life of the lobby plus a day,
-reports kept for review.
+friend messages stored until the friendship ends (the last 200 per pair), reports kept for review.
 
 ## 7. Testing
 
@@ -137,9 +154,9 @@ rendering (en and zh-Hant), keyboard and focus. No Playwright in the two-browser
 
 ## 8. Not built (designed room only)
 
-Private messages, global or guild chat, voice, party that persists across lobbies, join-friend-in-run, rich presence of
+Global or guild chat, voice, party that persists across lobbies, join-friend-in-run, rich presence of
 the current stage, a name or word filter service, an in-app moderation console. Each can be added as a new RPC
-without changing tables above, except private messages, which would add a `conversations` table.
+without changing tables above. Friend messages are built (§3.4); group conversations would add a `conversations` table.
 
 ## 9. What the owner must do (per slice, listed in the PR)
 

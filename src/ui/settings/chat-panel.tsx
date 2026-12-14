@@ -131,8 +131,21 @@ function Line({
   );
 }
 
-/** The chat section of the lobby window. Renders nothing outside a lobby. */
-export function LobbyChat({ port, locale }: { readonly port: ChatPort; readonly locale: Locale }) {
+/**
+ * The chat section of the lobby window, and of a friend conversation (with its own `heading` and no
+ * on / off `toggle`). Renders nothing outside a lobby or conversation.
+ */
+export function LobbyChat({
+  port,
+  locale,
+  heading,
+  toggle = true,
+}: {
+  readonly port: ChatPort;
+  readonly locale: Locale;
+  readonly heading?: string;
+  readonly toggle?: boolean;
+}) {
   const state = useChatState(port);
   const t = chatStrings(locale);
   const end = useRef<HTMLLIElement>(null);
@@ -144,17 +157,19 @@ export function LobbyChat({ port, locale }: { readonly port: ChatPort; readonly 
     <section aria-labelledby="hz-chat-heading" data-testid="chat">
       <div className="hz-chat-head">
         <h3 id="hz-chat-heading" className="hz-setting-label">
-          {t.heading}
+          {heading ?? t.heading}
         </h3>
-        <button
-          type="button"
-          className="hz-btn"
-          data-testid="chat-toggle"
-          aria-pressed={state.enabled}
-          onClick={() => port.setEnabled(!state.enabled)}
-        >
-          {state.enabled ? t.enabledOn : t.enabledOff}
-        </button>
+        {toggle ? (
+          <button
+            type="button"
+            className="hz-btn"
+            data-testid="chat-toggle"
+            aria-pressed={state.enabled}
+            onClick={() => port.setEnabled(!state.enabled)}
+          >
+            {state.enabled ? t.enabledOn : t.enabledOff}
+          </button>
+        ) : null}
       </div>
       {!state.enabled ? (
         <p className="hz-help" data-testid="chat-off">

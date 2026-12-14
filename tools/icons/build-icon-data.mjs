@@ -104,6 +104,10 @@ const GLYPHS = {
   trophy: "trophy",
   backpack: "backpack",
   chart: "chart-bar-big",
+  bell: "bell",
+  message: "message",
+  userPlus: "user-plus",
+  more: "more-horizontal",
 };
 
 const [giPath, pxDir] = process.argv.slice(2);

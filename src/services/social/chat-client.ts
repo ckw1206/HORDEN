@@ -29,6 +29,8 @@ export type ChatFailure =
   | "not-found"
   | "self"
   | "bad-reason"
+  /** The server has no such call yet (its migration is not applied). */
+  | "unavailable"
   | "network"
   | "unknown";
 

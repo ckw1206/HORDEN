@@ -70,6 +70,10 @@ Apply `migrations/0005_lobby_invites.sql` after 0004. It adds `lobby_invites` to
 ## Lobby chat (D-689)
 
 Apply `migrations/0006_lobby_chat.sql` after 0005. It adds `lobby_chat` to the Realtime publication (Database > Replication should list it). Reports land in `social_reports`: read them in the Table editor; no player can read them. Chat rows disappear with their lobby (`lobby_cleanup`, already scheduled from 0003).
+## Friend messages and game news (D-707)
+
+Apply `migrations/0011_friend_chat.sql` after the earlier migrations (after 0010 if it is there). It adds `friend_messages` to the Realtime publication (Database > Replication should list it). Until it is applied the game hides Message and shows no unread count. To post game news, add a row to `system_notices` in the Table editor: `title` and `body` in English, `title_zh` and `body_zh` optional, `expires_at` optional. Friend message reports land in `social_reports` like lobby chat reports.
+
 ## Co-op relay (D-690): hide players' IP addresses
 
 Co-op is **relay-only**. Every player connects to a TURN relay that you run (coturn) and never to another player, so nobody learns anyone else's IP address. The browser is told `iceTransportPolicy: "relay"`, host and reflexive candidates are dropped in both directions as a second guard, and if the relay or its credentials cannot be reached the lobby shows an error: it never falls back to a direct link.

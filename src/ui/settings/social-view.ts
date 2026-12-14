@@ -42,6 +42,30 @@ export interface InviteView {
   readonly difficulty: string;
 }
 
+/** Unread messages from one friend. */
+export interface UnreadView {
+  readonly id: string;
+  readonly handle: string;
+  readonly count: number;
+  /** The newest unread message, plain text. */
+  readonly preview: string;
+  /** Epoch milliseconds. */
+  readonly at: number;
+}
+
+/** A notice the owner posted for every player; the UI picks the language. */
+export interface NoticeView {
+  readonly id: number;
+  readonly title: string;
+  readonly body: string;
+  readonly titleZh: string | null;
+  readonly bodyZh: string | null;
+  /** Epoch milliseconds. */
+  readonly at: number;
+  /** The player has opened the notifications since it arrived. */
+  readonly seen: boolean;
+}
+
 export interface SocialUiState {
   /** The backend has friends (Supabase configured). */
   readonly available: boolean;
@@ -59,6 +83,16 @@ export interface SocialUiState {
   readonly blocked: readonly BlockedView[];
   /** Lobby invites waiting for an answer. */
   readonly invites: readonly InviteView[];
+  /** The Friends window is open (from the Camp button or the notifications). */
+  readonly windowOpen: boolean;
+  /** The friend whose conversation the window shows, or `null` for the lists. */
+  readonly chatWith: string | null;
+  /** The server has friend messages (its migration is applied). */
+  readonly messagesReady: boolean;
+  /** Friends with unread messages, newest first; never the open conversation. */
+  readonly unread: readonly UnreadView[];
+  /** The owner's notices, newest first. */
+  readonly notices: readonly NoticeView[];
 }
 
 export interface SocialPort {
@@ -79,6 +113,13 @@ export interface SocialPort {
   declineInvite(id: string): void;
   regenerateCode(): void;
   dismissMessage(): void;
+  /** Open the Friends window, on a friend's conversation when `chatWith` is given. */
+  openWindow(chatWith?: string | null): void;
+  closeWindow(): void;
+  /** Show a friend's conversation in the window, or the lists for `null`. */
+  openChat(friendId: string | null): void;
+  /** The player has read the notices shown. */
+  markNoticesSeen(): void;
 }
 
 export const SOCIAL_IDLE_STATE: SocialUiState = {
@@ -94,4 +135,9 @@ export const SOCIAL_IDLE_STATE: SocialUiState = {
   outgoing: [],
   blocked: [],
   invites: [],
+  windowOpen: false,
+  chatWith: null,
+  messagesReady: false,
+  unread: [],
+  notices: [],
 };

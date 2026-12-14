@@ -55,6 +55,8 @@ export interface CloudPort {
   readonly social?: SocialPort;
   /** Lobby and in-run chat (`26`); absent when the backend has none. */
   readonly chat?: ChatPort;
+  /** The open friend conversation in the Friends window (`26` §3.4); absent when the backend has none. */
+  readonly friendChat?: ChatPort;
   getState(): CloudUiState;
   subscribe(listener: () => void): () => void;
   signIn(): void;
