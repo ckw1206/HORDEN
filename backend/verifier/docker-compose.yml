@@ -2,25 +2,23 @@
 #
 #   cd backend/verifier
 #   cp verifier.env.example verifier.env   # fill it in; never commit it
-#   BUILD_ID=$(git rev-parse HEAD) docker compose up -d --build
+#   docker compose up -d                   # pulls the image again on every `up`
 #   docker compose logs -f
 #
+# It runs the released game image (`.github/workflows/release.yml`), which carries the bundle's own
+# build id as BUILD_ID, so the worker replays with exactly the source of the game it checks. Use
+# the same HORDEN_IMAGE as the game's `compose.yml`. The image is private while the repository is:
+# run `docker login ghcr.io` once with a token that has `read:packages`.
 # Outbound HTTPS to the Supabase project is the only network it needs; it opens no port.
 name: horden-verifier
 
 services:
   verifier:
-    build:
-      context: ../..
-      dockerfile: Dockerfile
-      target: verifier
-      args:
-        BUILD_ID: ${BUILD_ID:?set BUILD_ID to the git SHA the live game was built from}
-    image: horden-verifier
+    image: ${HORDEN_IMAGE:-ghcr.io/ckw1206/horden:latest}
+    pull_policy: always
+    command: ["node", "backend/verifier/worker.mjs"]
     restart: unless-stopped
     env_file: verifier.env
-    environment:
-      BUILD_ID: ${BUILD_ID}
     # A replay is CPU work; keep it from starving the machine's other jobs.
     cpus: 2
     mem_limit: 2g

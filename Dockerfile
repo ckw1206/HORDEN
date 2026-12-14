@@ -40,6 +40,9 @@ FROM dev AS preview
 ARG VITE_SUPABASE_URL=
 ARG VITE_SUPABASE_ANON_KEY=
 ARG VITE_BUILD_ID=
+# The same image is also the leaderboard verifier (`backend/verifier/docker-compose.yml`), so its
+# worker's build id always equals the bundle's.
+ENV BUILD_ID=${VITE_BUILD_ID}
 RUN pnpm run build
 ENV HORDEN_PREVIEW_PORT=4173
 CMD ["sh", "-c", "node scripts/write-runtime-config.mjs && exec pnpm exec vite preview --host \"$HORDEN_HOST\" --port \"$HORDEN_PREVIEW_PORT\" --strictPort"]
@@ -55,12 +58,3 @@ RUN pnpm exec playwright install --with-deps chromium \
 USER node
 ENV CI=true
 CMD ["sh", "-c", "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run test:determinism && pnpm run build"]
-
-# --- verifier: the leaderboard verifier worker (`docs/design/17-backend-and-services.md` §15).
-# It replays submitted run tapes with this exact source, so build it from the same commit as the
-# live game and pass that commit as BUILD_ID (the client's VITE_BUILD_ID). Secrets come from the
-# environment at run time, never from the image.
-FROM dev AS verifier
-ARG BUILD_ID=dev
-ENV BUILD_ID=${BUILD_ID}
-CMD ["node", "backend/verifier/worker.mjs"]

@@ -213,7 +213,9 @@ tags `horden-vX.Y.Z`, publishes the GitHub release and pushes the image `ghcr.io
 | Allow GitHub Actions to create and approve pull requests | Settings > Actions > General > Workflow permissions | release-please to open its release pull request |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (variables, optional) | Settings > Secrets and variables > Actions > Variables | cloud save in the released image; unset, it ships with cloud save off |
 
-The image's build id (`VITE_BUILD_ID`) is the release commit's short sha. To rebuild the image of
+The image's build id (`VITE_BUILD_ID`) is the release commit's short sha. The same image is the
+leaderboard verifier (`backend/verifier/docker-compose.yml`), so the verifier always checks runs
+with the build id of the game it ships with. To rebuild the image of
 an existing release, e.g. after changing those variables: `gh workflow run release.yml --ref main
 -f tag=horden-v0.1.0 -f latest=true`.
 

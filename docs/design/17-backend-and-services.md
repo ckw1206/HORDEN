@@ -231,7 +231,7 @@ Measured on the cloud VM with the play bot, which moves its aim every tick and s
 
 ### 15.4 Verifier worker and queue
 
-`run_submissions` is the queue. The worker (`backend/verifier/worker.mjs`, Docker target `verifier`) polls `run_claim_next`, which leases the oldest job with `for update skip locked` for the replay budget plus two minutes. A lease that runs out is claimed again; after three attempts the job becomes `error`. The worker loads the sim through Vite's SSR loader (as `tools/balance-probe.mjs` does), so it runs the game's own source. For each job `verify.ts`:
+`run_submissions` is the queue. The worker (`backend/verifier/worker.mjs`, run from the released game image) polls `run_claim_next`, which leases the oldest job with `for update skip locked` for the replay budget plus two minutes. A lease that runs out is claimed again; after three attempts the job becomes `error`. The worker loads the sim through Vite's SSR loader (as `tools/balance-probe.mjs` does), so it runs the game's own source. For each job `verify.ts`:
 
 1. inflates and parses the tape; any failure is `rejected: bad-tape`;
 2. refuses another `contentVersion` as `stale` (the game moved on; not the player's fault);
@@ -242,7 +242,7 @@ Measured on the cloud VM with the play bot, which moves its aim every tick and s
 
 Only then does `run_complete` run, with the replay's own figures (mode, hero, difficulty, map, content version, outcome, run seconds, score, kills, level, whether gear or tree were used). It deletes the tape (the free tier holds 500 MB), records the verdict, and upserts `leaderboard_entries` only when the run beats that player's best on the board. The worker holds the service-role key; the key can call `run_claim_next` and `run_complete` and is never in the repository, the image or the client. A worker that is down only delays verdicts: submissions queue, up to 300 in flight.
 
-The client build id (`VITE_BUILD_ID`) and the worker's `BUILD_ID` should both be the git commit the game was built from. Deploy order for a release: build and start the new worker, then publish the new game. Old tapes then come back `stale` instead of being counted against anyone.
+The client build id (`VITE_BUILD_ID`) and the worker's `BUILD_ID` must be equal. The verifier runs the released game image itself, which sets `BUILD_ID` from `VITE_BUILD_ID` at build time (D-697), so updating the game's and the verifier's containers to the same image keeps them equal with no setting to copy. Tapes from the build before an update come back `stale` instead of being counted against anyone.
 
 ### 15.5 Client flow
 
@@ -271,8 +271,8 @@ A daily board needs a shared seed. The server would expose `daily_seed()` (a has
 ### 15.9 Operations
 
 1. Apply `backend/migrations/0002_leaderboards.sql` in the SQL editor, after 0001.
-2. Put `VITE_BUILD_ID=<git sha>` in the game's build environment.
-3. On the worker's machine copy `backend/verifier/verifier.env.example` to `verifier.env`, add the service-role key, then `BUILD_ID=<same sha> docker compose up -d --build` in `backend/verifier`. Run `docker compose run --rm verifier node backend/verifier/worker.mjs --self-test` first; it replays a recorded bot run with no network.
+2. The release workflow sets the build id (the release commit's short sha) in the image; nothing to set by hand.
+3. On the worker's machine copy `backend/verifier/verifier.env.example` to `verifier.env`, add the service-role key, then `docker compose up -d` in `backend/verifier`, which runs the same image as the game. Run `docker compose run --rm verifier node backend/verifier/worker.mjs --self-test` first; it replays a recorded bot run with no network. On each release, `docker compose up -d` on both machines (or the cron line in `backend/README.md`) pulls the new image.
 4. Update the privacy page, then test with two accounts: join, play a short Survival run to death, watch the status line go from checking to verified.
 5. Watch `select status, count(*) from run_submissions group by 1` and the worker log. Ban with `select leaderboard_ban('<uuid>', true)`.
 
@@ -294,7 +294,7 @@ Each is reversible in one place.
 
 - `src/app/replay/` holds the tape format, recorder and `replayTape`; the run driver records through the loop's step seam and a wrapper over the UI bridge; `RunLifecycle` hands the finished tape to the shell.
 - `backend/migrations/0002_leaderboards.sql` and its tests (`backend/test/run.sh` runs them on a plain Postgres with a Supabase stub; they are not in CI, which has no Postgres).
-- `backend/verifier/` (`verify.ts`, `worker.mjs`, `self-test.ts`, `docker-compose.yml`) and the `verifier` target in the root `Dockerfile`.
+- `backend/verifier/` (`verify.ts`, `worker.mjs`, `self-test.ts`, `docker-compose.yml`, which runs the released `preview` image).
 - `services/cloud` gained `LeaderboardClient`; `app/cloud/leaderboard-controller.ts` implements the UI's `LeaderboardPort`; `ui/settings/leaderboard-panel.tsx` draws it.
 - The tape's discriminator field is `op`, not `kind`, because NS-1 reserves `kind` branches for content registries.
 

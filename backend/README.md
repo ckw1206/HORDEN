@@ -24,19 +24,27 @@ Only the project URL and anon key go in the client. The database password and an
 Design: `docs/design/17-backend-and-services.md` §15.
 
 1. Apply `migrations/0002_leaderboards.sql` in the SQL editor, after 0001.
-2. Set `VITE_BUILD_ID` to the git commit in the game's build environment (tapes carry it so a game update does not look like cheating).
+2. The released image carries its build id (the release commit's short sha) twice: as `VITE_BUILD_ID` in the bundle, which tapes carry so a game update does not look like cheating, and as the worker's `BUILD_ID`. The verifier runs that same image, so the two always match (D-697).
 3. Start the verifier on your own machine (Mac M4 or the GB10); it only makes outbound HTTPS calls:
 
    ```text
    cd backend/verifier
    cp verifier.env.example verifier.env      # add SUPABASE_SERVICE_ROLE_KEY; never commit this file
-   export BUILD_ID=$(git rev-parse HEAD)      # the commit the live game was built from
+   docker login ghcr.io                       # once, a token with read:packages
    docker compose run --rm verifier node backend/verifier/worker.mjs --self-test   # no network, prints a verdict
-   docker compose up -d --build
+   docker compose up -d
    docker compose logs -f
    ```
 
-4. Order for a release: start the new worker first, then publish the game. Tapes recorded by an older game come back `stale`, not rejected.
+   Set `HORDEN_IMAGE` in `backend/verifier/.env` only if the game's `compose.yml` pins one (for example `:edge`); both must run the same image.
+4. On a release, `docker compose up -d` on the game's server and in `backend/verifier` each pull the new image. To do it with no manual step, give both machines the same cron line, so they switch within seconds of each other:
+
+   ```text
+   */5 * * * * cd /path/to/HORDEN && docker compose up -d --quiet-pull >/dev/null 2>&1                  # game server
+   */5 * * * * cd /path/to/HORDEN/backend/verifier && docker compose up -d --quiet-pull >/dev/null 2>&1  # verifier machine
+   ```
+
+   `up -d` recreates a container only when its image changed. Tapes recorded by the game build before the switch come back `stale`, not rejected.
 5. Moderation (SQL editor): `select public.leaderboard_ban('<user uuid>', true);`. Queue health: `select status, count(*) from public.run_submissions group by 1;`.
 6. SQL tests, on any Postgres you run: `PGHOST=... PGPORT=... PGUSER=postgres backend/test/run.sh` (applies a Supabase stub, 0001, 0002, then `leaderboards.test.sql`).
 
