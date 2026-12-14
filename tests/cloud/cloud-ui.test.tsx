@@ -81,6 +81,8 @@ describe("CloudConflictDialog", () => {
       html.indexOf("cloud-conflict-device"),
     );
     expect(html).toContain('role="dialog"');
+    // A pop-up over a scrim, not a block at the end of the page.
+    expect(html.startsWith('<div class="hz-overlay hz-cloud-conflict-overlay">')).toBe(true);
   });
 });
 

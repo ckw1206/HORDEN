@@ -35,6 +35,7 @@ export {
   type SettleResult,
 } from "./save-service";
 
+export { selectSaveDatabase } from "./storage";
 export { QUARANTINE_REASONS, type QuarantineReason } from "./quarantine";
 
 export { itemFitsSlot, salvageRefund, unequippedItems } from "./inventory";

@@ -12,7 +12,7 @@
 import { createRoot } from "react-dom/client";
 import { createRunRenderer } from "@/render/scene";
 import { createBrowserPadSource, createInputDevices, createInputService } from "@/services/input";
-import { SaveService } from "@/services/save";
+import { SaveService, selectSaveDatabase } from "@/services/save";
 import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import { HubShell } from "@/ui/shell";
 import { publishMenuPress } from "@/ui/store";
@@ -24,7 +24,7 @@ import {
   stressSceneRequested,
 } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
-import { cloudConfigured, startCloudSave } from "@/app/cloud";
+import { cloudConfigured, saveDbName, startCloudSave } from "@/app/cloud";
 import type { RecordedRun } from "@/app/run";
 import type { ResultsRank } from "@/ui/overlays";
 import { createAudioHost } from "./audio-host";
@@ -48,6 +48,8 @@ export type AppShellDeps = Omit<
 
 /** The real browser seams. */
 export function browserShellDeps(): AppShellDeps {
+  // Each account plays its own local save, picked before the save first opens (D-707).
+  selectSaveDatabase(saveDbName(localStorage));
   return {
     save: new SaveService(),
     createRenderer: createRunRenderer,

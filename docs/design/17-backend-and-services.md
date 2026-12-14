@@ -140,7 +140,7 @@ An option the owner may prefer later is a field-wise profile merge (union of unl
 
 On first sign-in on a device:
 - Local has progress, cloud empty: upload everything. No prompt.
-- Local is a fresh install, cloud has progress: `applyRemote` everything. No prompt.
+- Local is a fresh install, cloud has progress: `applyRemote` everything. No prompt. Under §9.8 every account new on a browser whose cloud has progress is this case.
 - Both have progress: the diverged prompt above, once per record.
 - A guest session's unconverted data follows `12-save.md`'s guest rule (T6) unchanged: cloud save only ever uploads what the local profile holds.
 
@@ -151,6 +151,14 @@ The server does not migrate. An envelope carries `saveVersion`. A client that do
 ### 9.7 Offline
 
 Everything works offline. Failed uploads stay queued in memory and are rebuilt from the local state next boot (a persistent queue is unnecessary because the local store is the source of truth: the sync state is just "which records differ from `baseRev`"). Retry with backoff, capped, paused while a run is active. Signed-in-but-offline shows a small "not synced" indicator and nothing more.
+
+### 9.8 One local save per account
+
+Each browser keeps one local save (one IndexedDB database) per signed-in account and one for the signed-out player (D-707). A session only syncs the save it owns, so one account's progress is never shown, played or uploaded as another's, and a second browser never mixes its signed-out progress into an account.
+- The save is picked once per page load, before it opens. A session for another account, or a sign-out, reloads the page on the right save.
+- An account new on the browser takes the signed-out save when its cloud holds no profile (that progress carries into the account, and the signed-out player starts fresh). Otherwise it starts empty and downloads its cloud copy, with no prompt.
+- The single save of a build before D-707 belongs to the account signed in at that build's first boot, or stays the signed-out save if none is.
+- A conflict prompt therefore only appears when the same account changed on two devices or browsers between syncs.
 
 ## 10. Privacy and security
 

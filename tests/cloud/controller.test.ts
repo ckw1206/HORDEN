@@ -1,7 +1,11 @@
 /** `app/cloud` controller: the UI port over the engine (`17` §9). */
 
 import { describe, expect, it, vi } from "vitest";
-import { conflictFacts, createCloudController } from "@/app/cloud/cloud-controller";
+import {
+  conflictFacts,
+  createCloudController,
+  type SaveOwnerPort,
+} from "@/app/cloud/cloud-controller";
 import type { CloudClient, PutResult, RecordRef, RemoteRow } from "@/services/cloud/backend";
 import { refId } from "@/services/cloud/backend";
 import type { CloudSaveStore } from "@/services/cloud/sync";
@@ -14,7 +18,7 @@ const env = (hash: string, payload: unknown = { h: hash }) =>
     payload,
   });
 
-function harness(opts: { signedIn?: boolean; runLive?: boolean } = {}) {
+function harness(opts: { signedIn?: boolean; runLive?: boolean; saveOwner?: SaveOwnerPort } = {}) {
   const records = new Map<string, string>();
   const rows = new Map<string, RemoteRow>();
   const sessionListeners = new Set<(s: { userId: string } | null) => void>();
@@ -66,6 +70,7 @@ function harness(opts: { signedIn?: boolean; runLive?: boolean } = {}) {
     refreshSettings,
     setTimer: () => 0,
     clearTimer: () => undefined,
+    ...(opts.saveOwner === undefined ? {} : { saveOwner: opts.saveOwner }),
   });
   return { controller, client, records, rows, refreshProfile, refreshSettings, storage };
 }
@@ -170,7 +175,98 @@ describe("cloud controller", () => {
   });
 });
 
+describe("cloud controller, one save per account (D-707)", () => {
+  function owner(current: string | null) {
+    return {
+      current,
+      claim: vi.fn(async (_userId: string, hasProfile: () => Promise<boolean>) => {
+        await hasProfile();
+      }),
+      settleSignedOut: vi.fn(),
+      release: vi.fn(),
+    };
+  }
+
+  it("syncs a session that owns the open save", async () => {
+    const o = owner("u1");
+    const h = harness({ saveOwner: o });
+    h.records.set("profile:", env("a"));
+    await h.controller.start();
+    expect(o.claim).not.toHaveBeenCalled();
+    expect(h.controller.getState().signedIn).toBe(true);
+    expect(h.rows.get("profile:")?.rev).toBe(1);
+  });
+
+  it("switches saves for another account's session and uploads nothing of this one", async () => {
+    for (const current of [null, "u2"]) {
+      const o = owner(current);
+      const h = harness({ saveOwner: o });
+      h.records.set("profile:", env("a"));
+      await h.controller.start();
+      expect(o.claim).toHaveBeenCalledTimes(1);
+      expect(o.claim.mock.calls[0]![0]).toBe("u1");
+      expect(h.rows.size).toBe(0);
+      expect(h.controller.getState().signedIn).toBe(false);
+    }
+  });
+
+  it("asks the cloud whether the new account holds a profile", async () => {
+    const o = owner(null);
+    let answer: boolean | undefined;
+    o.claim.mockImplementation(async (_userId, hasProfile) => {
+      answer = await hasProfile();
+    });
+    const h = harness({ saveOwner: o });
+    h.rows.set("profile:", {
+      store: "profile",
+      key: "",
+      envelope: env("r"),
+      rev: 1,
+      deviceId: "x",
+      updatedAt: 0,
+    });
+    await h.controller.start();
+    expect(answer).toBe(true);
+    h.rows.clear();
+    const o2 = owner(null);
+    o2.claim.mockImplementation(async (_userId, hasProfile) => {
+      answer = await hasProfile();
+    });
+    await harness({ saveOwner: o2 }).controller.start();
+    expect(answer).toBe(false);
+  });
+
+  it("a switch that cannot be stored says sign-in did not work and syncs nothing", async () => {
+    const o = owner(null);
+    o.claim.mockRejectedValueOnce(new Error("blocked"));
+    const h = harness({ saveOwner: o });
+    h.records.set("profile:", env("a"));
+    await h.controller.start();
+    expect(h.controller.getState()).toMatchObject({ signedIn: false, message: "signInFailed" });
+    expect(h.rows.size).toBe(0);
+  });
+
+  it("settles the signed-out save at a boot with no session, and releases on sign-out", async () => {
+    const signedOut = owner(null);
+    await harness({ signedIn: false, saveOwner: signedOut }).controller.start();
+    expect(signedOut.settleSignedOut).toHaveBeenCalledTimes(1);
+
+    const o = owner("u1");
+    const h = harness({ saveOwner: o });
+    await h.controller.start();
+    expect(o.settleSignedOut).not.toHaveBeenCalled();
+    h.controller.signOut();
+    await vi.waitFor(() => expect(o.release).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe("conflictFacts", () => {
+  it("counts a profile's runs from its statistics, not its last run id", () => {
+    expect(
+      conflictFacts("profile", { statistics: { totalRuns: 12 }, lastSettledRunId: 1031183797 }),
+    ).toEqual([{ key: "runs", value: 12 }]);
+  });
+
   it("reads only figures that exist", () => {
     expect(conflictFacts("profile", { currency: { essenceBalance: 4 } })).toEqual([
       { key: "essence", value: 4 },

@@ -12,6 +12,7 @@ import { createCoopController } from "../coop";
 import { createChatController } from "../chat";
 import { createSocialController } from "../social";
 import { boardHeroes, createLeaderboardController } from "./leaderboard-controller";
+import { claimSave, isNewAccount, releaseSave, saveOwner, settleSignedOut } from "./save-owner";
 
 const DEVICE_KEY = "horden-device-id";
 
@@ -132,6 +133,24 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
     save,
     storage: localStorage,
     deviceId: deviceId(localStorage),
+    saveOwner: {
+      // Read in the same boot task as `browserShellDeps` picks the database from it.
+      current: saveOwner(localStorage),
+      async claim(userId, cloudHasProfile) {
+        const hasProfile = isNewAccount(localStorage, userId) ? await cloudHasProfile() : true;
+        const fresh = `horden-save-guest-${crypto.randomUUID()}`;
+        if (!claimSave(localStorage, userId, hasProfile, fresh)) {
+          throw new Error("the save owner could not be stored");
+        }
+        window.location.reload();
+      },
+      settleSignedOut: () => settleSignedOut(localStorage),
+      release() {
+        const owned = saveOwner(localStorage) !== null;
+        releaseSave(localStorage);
+        if (owned) window.location.reload();
+      },
+    },
     isRunLive: deps.isRunLive,
     refreshProfile: deps.refreshProfile,
     refreshSettings: deps.refreshSettings,

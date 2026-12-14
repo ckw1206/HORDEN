@@ -295,7 +295,7 @@ function Side({
   return (
     <div data-testid={testId}>
       <h3 className="hz-setting-label">{label}</h3>
-      <dl className="hz-help">
+      <dl className="hz-help hz-cloud-conflict-facts">
         {side.facts.map((fact) => (
           <div key={fact.key}>
             <dt>{t[FACT_KEY[fact.key]]}</dt>
@@ -312,8 +312,8 @@ function Side({
 }
 
 /**
- * The prompt for a diverged record. "Decide later" holds focus, since it changes nothing; Esc
- * picks it. It renders nothing when no conflict is pending.
+ * The prompt for a diverged record, a window centred over a scrim. "Decide later" holds focus,
+ * since it changes nothing; Esc picks it. It renders nothing when no conflict is pending.
  */
 export function CloudConflictDialog({
   port,
@@ -327,71 +327,75 @@ export function CloudConflictDialog({
   const conflict = state.conflict;
   if (conflict === null) return null;
   return (
-    <div
-      className="hz-window hz-confirm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="hz-cloud-conflict-title"
-      data-testid="cloud-conflict"
-      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        port.resolveConflict("later");
-      }}
-    >
-      <div className="hz-window-bar">
-        <h2 id="hz-cloud-conflict-title" className="hz-window-title">
-          {t.conflictTitle}
-        </h2>
-      </div>
-      <div className="hz-window-body">
-        <p className="hz-confirm-message">
-          {t.conflictBody}
-          {conflict.heroRecord ? ` ${t.conflictCharacter}` : ""}
-        </p>
-        <Side
-          label={t.sideDevice}
-          side={conflict.local}
-          locale={locale}
-          t={t}
-          testId="cloud-conflict-local"
-        />
-        <Side
-          label={t.sideCloud}
-          side={conflict.remote}
-          locale={locale}
-          t={t}
-          testId="cloud-conflict-remote"
-        />
-        <div className="hz-confirm-actions">
-          <button
-            type="button"
-            className="hz-btn"
-            data-variant="primary"
-            data-autofocus="true"
-            data-testid="cloud-conflict-later"
-            autoFocus
-            onClick={() => port.resolveConflict("later")}
-          >
-            {t.decideLater}
-          </button>
-          <button
-            type="button"
-            className="hz-btn"
-            data-testid="cloud-conflict-device"
-            onClick={() => port.resolveConflict("local")}
-          >
-            {t.keepDevice}
-          </button>
-          <button
-            type="button"
-            className="hz-btn"
-            data-testid="cloud-conflict-cloud"
-            onClick={() => port.resolveConflict("remote")}
-          >
-            {t.keepCloud}
-          </button>
+    <div className="hz-overlay hz-cloud-conflict-overlay">
+      <div
+        className="hz-window hz-confirm hz-cloud-conflict"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="hz-cloud-conflict-title"
+        data-testid="cloud-conflict"
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          port.resolveConflict("later");
+        }}
+      >
+        <div className="hz-window-bar">
+          <h2 id="hz-cloud-conflict-title" className="hz-window-title">
+            {t.conflictTitle}
+          </h2>
+        </div>
+        <div className="hz-window-body">
+          <p className="hz-confirm-message">
+            {t.conflictBody}
+            {conflict.heroRecord ? ` ${t.conflictCharacter}` : ""}
+          </p>
+          <div className="hz-cloud-conflict-sides">
+            <Side
+              label={t.sideDevice}
+              side={conflict.local}
+              locale={locale}
+              t={t}
+              testId="cloud-conflict-local"
+            />
+            <Side
+              label={t.sideCloud}
+              side={conflict.remote}
+              locale={locale}
+              t={t}
+              testId="cloud-conflict-remote"
+            />
+          </div>
+          <div className="hz-confirm-actions">
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="primary"
+              data-autofocus="true"
+              data-testid="cloud-conflict-later"
+              autoFocus
+              onClick={() => port.resolveConflict("later")}
+            >
+              {t.decideLater}
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              data-testid="cloud-conflict-device"
+              onClick={() => port.resolveConflict("local")}
+            >
+              {t.keepDevice}
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              data-testid="cloud-conflict-cloud"
+              onClick={() => port.resolveConflict("remote")}
+            >
+              {t.keepCloud}
+            </button>
+          </div>
         </div>
       </div>
     </div>

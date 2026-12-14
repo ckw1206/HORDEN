@@ -255,6 +255,19 @@ let cachedDb: Promise<IDBPDatabase> | null = null;
  */
 let cachedFactory: IDBFactory | null = null;
 
+/** The database the layer opens: `SAVE_DB_NAME` unless the app picked another (D-707). */
+let selectedDbName = SAVE_DB_NAME;
+
+/**
+ * Picks the database every later operation uses: one per signed-in account and one for the
+ * signed-out player (`17-backend-and-services.md` §9.8). A change drops the cached connection.
+ */
+export function selectSaveDatabase(name: string): void {
+  if (name === selectedDbName) return;
+  selectedDbName = name;
+  void closeSaveDb();
+}
+
 /** The connection for the CURRENT `indexedDB`, opening it if none is cached. */
 async function cachedOpenDb(): Promise<IDBPDatabase> {
   const current = cachedDb;
@@ -280,7 +293,7 @@ async function cachedOpenDb(): Promise<IDBPDatabase> {
     }
   }
   cachedFactory = globalThis.indexedDB;
-  const opening = openSaveDb();
+  const opening = openSaveDb(selectedDbName);
   cachedDb = opening;
   try {
     const db = await opening;

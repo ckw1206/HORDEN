@@ -12,6 +12,7 @@ import {
   StoredSyncState,
   type CloudClient,
   type CloudSaveStore,
+  type CloudSession,
   type ConflictInfo,
   type KeyValueStorage,
   type ReconcileReport,
@@ -34,6 +35,18 @@ import {
 export const UPLOAD_DEBOUNCE_MS = 15_000;
 export const UPLOAD_INTERVAL_MS = 60_000;
 
+/** Which local save the page plays, one per account (`17` §9.8, D-707). */
+export interface SaveOwnerPort {
+  /** The account whose save this page opened; `null` for the signed-out save. */
+  readonly current: string | null;
+  /** Makes `userId` the owner and reopens the page on its save. Rejects when it cannot. */
+  claim(userId: string, cloudHasProfile: () => Promise<boolean>): Promise<void>;
+  /** A boot with no session: the save of a build before D-707 stays the signed-out one. */
+  settleSignedOut(): void;
+  /** After a sign-out: reopens the page on the signed-out save if it played an account's. */
+  release(): void;
+}
+
 export interface CloudControllerDeps {
   readonly client: CloudClient;
   readonly save: CloudSaveStore;
@@ -47,6 +60,8 @@ export interface CloudControllerDeps {
   readonly refreshSettings: () => Promise<void>;
   /** Subscribe to local profile changes; returns the unsubscribe. */
   readonly onLocalChange?: (listener: () => void) => () => void;
+  /** Absent: one local save for every account, as before D-707. */
+  readonly saveOwner?: SaveOwnerPort;
   readonly log?: (entry: Record<string, unknown>) => void;
   /** The leaderboard controller; its port is exposed on the cloud port. */
   readonly leaderboard?: LeaderboardController;
@@ -88,7 +103,7 @@ export function conflictFacts(kind: "profile" | "character", payload: unknown): 
     add("gold", num(rec(p.currency).goldBalance));
     const owned = rec(p.unlocks).ownedCreatureIds;
     add("heroes", Array.isArray(owned) ? owned.length : null);
-    add("runs", num(p.lastSettledRunId));
+    add("runs", num(rec(p.statistics).totalRuns));
   } else {
     add("bestScore", num(p.bestRunScore));
     add("runs", num(p.runsCompleted));
@@ -116,6 +131,7 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
   let debounce: unknown = null;
   let interval: unknown = null;
   let disposed = false;
+  let claiming = false;
   const unsubs: Array<() => void> = [];
 
   function set(patch: Partial<CloudUiState>): void {
@@ -206,14 +222,37 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
     set({ signedIn: false, status: "idle", conflict: null });
   }
 
+  /**
+   * A session syncs only the save it owns. Another account's session switches the page to that
+   * account's save first, so nothing of this save is ever uploaded to it.
+   */
+  async function signedIn(session: CloudSession): Promise<void> {
+    const owner = deps.saveOwner;
+    if (owner !== undefined && session.userId !== owner.current) {
+      if (claiming) return;
+      claiming = true;
+      set({ busy: true });
+      try {
+        await owner.claim(session.userId, async () =>
+          (await deps.client.getAll()).some((row) => row.store === "profile"),
+        );
+      } catch (error) {
+        claiming = false;
+        deps.log?.({ where: "cloud-controller", claimFailed: String(error) });
+        set({ busy: false, message: "signInFailed" });
+      }
+      return;
+    }
+    if (sync !== null) return;
+    attach(session.userId);
+    await reconcile();
+  }
+
   unsubs.push(
     deps.client.onSessionChange((session) => {
       if (disposed) return;
       if (session) {
-        if (sync === null) {
-          attach(session.userId);
-          void reconcile();
-        }
+        void signedIn(session);
       } else if (sync !== null) {
         detach();
       }
@@ -236,10 +275,9 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
     async start() {
       try {
         const session = await deps.client.getSession();
-        if (session && !disposed && sync === null) {
-          attach(session.userId);
-          await reconcile();
-        }
+        if (disposed) return;
+        if (session) await signedIn(session);
+        else deps.saveOwner?.settleSignedOut();
       } catch (error) {
         deps.log?.({ where: "cloud-controller", startFailed: String(error) });
       }
@@ -254,7 +292,10 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
     signOut() {
       set({ busy: true });
       deps.client.signOut().then(
-        () => set({ busy: false }),
+        () => {
+          set({ busy: false });
+          deps.saveOwner?.release();
+        },
         () => set({ busy: false }),
       );
       // the session-change listener detaches; do it here too in case the provider is quiet
