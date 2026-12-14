@@ -638,6 +638,99 @@ describe("salvage (R-23.7)", () => {
   });
 });
 
+describe("batch salvage (08 §16.2, R-23.7)", () => {
+  const glyph = (uid: number, socketedIn: number | null): GlyphRecord => ({
+    uid,
+    trait: "damagePct",
+    level: 1,
+    sub: "critChance",
+    rerolls: 0,
+    socketedIn,
+  });
+  function batchProfile() {
+    return gearProfile(
+      [
+        ...sampleItems(),
+        itemRecord(5, { rarity: "rare" }),
+        itemRecord(6, { upgradeLevel: 2 }),
+        itemRecord(7, { awakening: 1 }),
+        itemRecord(8, { baseId: "windthread_longbow", rarity: "rare" }),
+      ],
+      {
+        glyphs: [glyph(1, 8), glyph(2, null)],
+        equipped: { archer: { weapon: 1 }, mage: {}, warrior: {} },
+      },
+    );
+  }
+
+  it("under All it takes unequipped Common and Rare items, keeping upgraded, awakened and glyph-holding ones", () => {
+    const view = buildArmoryView(state({ profile: batchProfile() }));
+    expect(view.batch.uids).toEqual([5, 3]);
+    expect(view.batch.enabled).toBe(true);
+  });
+
+  it("a chosen Epic or Ultimate filter takes that rarity, and a slot filter narrows it", () => {
+    const epic = buildArmoryView(state({ profile: batchProfile(), rarityFilter: "epic" } as never));
+    expect(epic.batch.uids).toEqual([2]);
+    const ultimate = buildArmoryView(
+      state({ profile: batchProfile(), rarityFilter: "ultimate" } as never),
+    );
+    expect(ultimate.batch.uids).toEqual([4]);
+    const weapons = buildArmoryView(
+      state({ profile: batchProfile(), slotFilter: "weapon" } as never),
+    );
+    expect(weapons.batch.uids).toEqual([]);
+    expect(weapons.batch).toMatchObject({
+      enabled: false,
+      reason: "Nothing to salvage under these filters",
+      amountText: null,
+    });
+  });
+
+  it("R-23.7: the control shows the count and the summed refund", () => {
+    const profile = batchProfile();
+    const view = buildArmoryView(state({ profile }));
+    const items = profile.inventory.items.filter((item) => item.uid === 3 || item.uid === 5);
+    const sum = { ember_shard: 0, aether_core: 0, gold: 0 };
+    for (const item of items) {
+      const back = refundOf(item);
+      sum.ember_shard += back.ember_shard;
+      sum.aether_core += back.aether_core;
+      sum.gold += back.gold;
+    }
+    expect(view.batch.amountText).toBe(`2 items · ${gearAmountsText(sum, "en-US")}`);
+  });
+
+  it("it always asks first: the dialog lists each rarity, its safe choice cancels and its danger choice salvages the list", () => {
+    expect(buildArmoryView(state({ profile: batchProfile() })).batch.confirmMessage).toBeNull();
+    const view = buildArmoryView({ ...state({ profile: batchProfile() }), batchConfirming: true });
+    expect(view.batch.confirmMessage).toContain("1 Common and 1 Rare");
+    const onBatchSalvage = vi.fn();
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    const ui = render(view, {
+      ...NO_ACTIONS,
+      onBatchSalvage,
+      onCancelBatchSalvage: onCancel,
+      onConfirmBatchSalvage: onConfirm,
+    });
+    expect(ui.byId("armory-batch-salvage").props["data-variant"]).toBe("danger");
+    (ui.byId("armory-batch-salvage").props["onClick"] as () => void)();
+    expect(onBatchSalvage).toHaveBeenCalled();
+    expect(ui.has("armory-batch-confirm")).toBe(true);
+    (ui.byId("confirm-safe").props["onClick"] as () => void)();
+    expect(onCancel).toHaveBeenCalled();
+    (ui.byId("confirm-danger").props["onClick"] as () => void)();
+    expect(onConfirm).toHaveBeenCalledWith([5, 3]);
+  });
+
+  it("zh-Hant-TW names it 批次分解", () => {
+    const view = buildArmoryView(state({ profile: batchProfile() }), "zh-Hant-TW");
+    expect(view.batch.label).toBe("批次分解");
+    expect(view.batch.amountText).toContain("2 件");
+  });
+});
+
 describe("materials bar and gold (R-23.17)", () => {
   it("R-23.17: shows gold, Ember Shards and Aether Cores from the profile", () => {
     const ui = render(
@@ -747,6 +840,40 @@ describe("armory store (R-23.1, R-23.6, R-23.7, R-23.20)", () => {
     await failing.store.getState().upgrade(3);
     expect(failing.store.getState().refusal).toBe("WRITE_FAILED");
     expect(failing.holder.doc.inventory.items.find((i) => i.uid === 3)?.upgradeLevel).toBe(0);
+  });
+
+  it("08 §16.2: a batch salvage removes each item, banks the summed refund and names the count", async () => {
+    const { store, holder } = rig();
+    store.getState().selectItem(3);
+    store.getState().askBatchSalvage();
+    expect(store.getState().batchConfirming).toBe(true);
+    await store.getState().salvageBatch([3, 2]);
+    expect(store.getState().batchConfirming).toBe(false);
+    expect(holder.doc.inventory.items.map((i) => i.uid)).toEqual([1, 4]);
+    expect(store.getState().selectedUid).toBeNull();
+    const done = store.getState().done;
+    expect(done).toMatchObject({ kind: "batchSalvaged", count: 2 });
+    const refunds = sampleItems()
+      .filter((i) => i.uid === 2 || i.uid === 3)
+      .map((i) => salvageRefund(i));
+    expect(holder.doc.inventory.materials.ember_shard).toBe(
+      100 + refunds.reduce((sum, r) => sum + r.ember_shard, 0),
+    );
+    expect(armoryDoneText(done!, "en-US")).toMatch(/^Salvaged 2 items for /);
+  });
+
+  it("08 §16.2: a batch stops at the first refusal and keeps what it salvaged; a live run salvages nothing", async () => {
+    const { store, holder } = rig();
+    await store.getState().salvageBatch([3, 1, 2]);
+    expect(holder.doc.inventory.items.map((i) => i.uid)).toEqual([1, 2, 4]);
+    expect(store.getState().done).toMatchObject({ kind: "batchSalvaged", count: 1 });
+    expect(store.getState().refusal).not.toBeNull();
+    expect(store.getState().profile.inventory.items.some((i) => i.uid === 3)).toBe(false);
+    const live = rig({ live: true });
+    await live.store.getState().salvageBatch([3]);
+    expect(live.store.getState().refusal).toBe("RUN_LIVE");
+    expect(live.store.getState().done).toBeNull();
+    expect(live.holder.doc.inventory.items).toHaveLength(4);
   });
 
   it("R-23.1: selecting a class clears the item selection", () => {

@@ -17,7 +17,8 @@ import { beginRunFromCamp, openCamp } from "./p2-flow";
  * chip follows each spend, and the second run's maximum health is higher by exactly the robe's
  * implicit line at its new level (R-23.4's `itemStatEntries`). The saved profile is then read
  * back from IndexedDB, written to `artifacts/browser/P4-saved-gear.json`, and survives a reload.
- * Captures: `artifacts/browser/P4-armory.png`.
+ * A second test seeds the same robe and batch salvages it, cancel first (D-714).
+ * Captures: `artifacts/browser/P4-armory.png`, `artifacts/browser/P4-batch-salvage.png`.
  */
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
@@ -261,6 +262,38 @@ test.describe("@P4-gear Armory and gear", () => {
     expect(await chipGold(page)).toBe(saved.gold);
     await page.getByTestId("tab-armory").click();
     await expect(page.getByTestId("armory-slot-robe-item")).toBeVisible();
+    assertNoErrors(errors);
+  });
+
+  test("batch salvage asks first, then salvages the shown items and banks their refund", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    mkdirSync(ARTIFACTS, { recursive: true });
+    await page.goto("/");
+    await expect(page.getByTestId("start-play")).toBeVisible({ timeout: 60_000 });
+    await seedProfile(page);
+    await openCamp(page);
+    await page.getByTestId("tab-armory").click();
+    await expect(page.getByTestId("armory-count")).toHaveText(/^1 \/ \d+$/);
+
+    // `08` §16.2, D-714: the control names the count and asks before anything is salvaged.
+    await expect(page.getByTestId("armory-batch-salvage-amount")).toContainText("1 item");
+    await page.getByTestId("armory-batch-salvage").click();
+    await expect(page.getByTestId("armory-batch-confirm")).toContainText("1 Rare");
+    await page.screenshot({ path: resolve(ARTIFACTS, "P4-batch-salvage.png") });
+    await page.getByTestId("confirm-safe").click();
+    await expect(page.getByTestId("armory-count")).toHaveText(/^1 \/ \d+$/);
+
+    await page.getByTestId("armory-batch-salvage").click();
+    await page.getByTestId("confirm-danger").click();
+    await expect(page.getByTestId("armory-toast")).toContainText("Salvaged 1 item");
+    await expect(page.getByTestId("armory-count")).toHaveText(/^0 \/ \d+$/);
+    await expect(page.getByTestId("armory-batch-salvage")).toBeDisabled();
+    const saved = await storedGear(page);
+    expect(saved.items).toEqual([]);
+    expect(saved.materials.ember_shard).toBeGreaterThan(SEED.shards);
     assertNoErrors(errors);
   });
 });

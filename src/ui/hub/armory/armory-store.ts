@@ -48,6 +48,13 @@ export type ArmoryDone =
     }
   | { readonly kind: "salvaged"; readonly baseId: string; readonly refund: Amounts }
   | {
+      /** `08` §16.2 — a batch salvage; `baseId` is empty, the toast names the count. */
+      readonly kind: "batchSalvaged";
+      readonly baseId: string;
+      readonly count: number;
+      readonly refund: Amounts;
+    }
+  | {
       /** `R-23.40`, `R-23.41` — a glyph action on the selected weapon's card. */
       readonly kind: "glyph";
       readonly baseId: string;
@@ -68,6 +75,8 @@ export interface ArmoryState {
   readonly rerollIndex: number | null;
   /** The salvage confirm dialog is open for the selected item. */
   readonly confirming: boolean;
+  /** The batch salvage confirm dialog is open. */
+  readonly batchConfirming: boolean;
   readonly done: ArmoryDone | null;
   readonly refusal: ArmoryRefusal | null;
   /** A request is in flight; every action is inert until it resolves. */
@@ -79,6 +88,8 @@ export interface ArmoryState {
   selectAffix(index: number | null): void;
   askSalvage(): void;
   cancelSalvage(): void;
+  askBatchSalvage(): void;
+  cancelBatchSalvage(): void;
   equip(uid: number): Promise<void>;
   unequip(slot: GearSlot): Promise<void>;
   upgrade(uid: number): Promise<void>;
@@ -86,6 +97,8 @@ export interface ArmoryState {
   repair(uid: number): Promise<void>;
   reroll(uid: number): Promise<void>;
   salvage(uid: number): Promise<void>;
+  /** Salvage each of `uids` in turn, one profile write each; stops at the first refusal. */
+  salvageBatch(uids: readonly number[]): Promise<void>;
   /** `R-23.40` — socket glyph `glyphUid` in the selected weapon, or take it out with `null`. */
   socketGlyph(glyphUid: number, itemUid: number | null): Promise<void>;
   fuseGlyph(glyphUid: number): Promise<void>;
@@ -195,6 +208,7 @@ export function createArmoryStore(
       rarityFilter: null,
       rerollIndex: null,
       confirming: false,
+      batchConfirming: false,
       done: null,
       refusal: null,
       pending: false,
@@ -214,6 +228,8 @@ export function createArmoryStore(
       selectAffix: (rerollIndex) => set({ rerollIndex }),
       askSalvage: () => set({ confirming: true }),
       cancelSalvage: () => set({ confirming: false }),
+      askBatchSalvage: () => set({ batchConfirming: true }),
+      cancelBatchSalvage: () => set({ batchConfirming: false }),
       dismiss: () => set({ done: null }),
       equip: (uid) => {
         const baseId = baseIdOf(get().profile, uid);
@@ -301,6 +317,51 @@ export function createArmoryStore(
                 : { kind: "salvaged", baseId: item.baseId, refund: refundOf(item) },
           }),
         );
+      },
+      salvageBatch: async (uids) => {
+        set({ batchConfirming: false });
+        if (get().pending) return;
+        set({ pending: true });
+        const before = get().profile;
+        const refund = { ember_shard: 0, aether_core: 0, gold: 0 };
+        let count = 0;
+        let refusal: ArmoryRefusal | null = null;
+        for (const uid of uids) {
+          const item = itemOf(before, uid);
+          let outcome: CampOutcome;
+          try {
+            outcome = await port.salvageItem(uid);
+          } catch {
+            outcome = { ok: false, reason: "WRITE_FAILED" };
+          }
+          if (!outcome.ok) {
+            refusal = outcome.reason;
+            break;
+          }
+          count += 1;
+          if (item === undefined) continue;
+          const back = refundOf(item);
+          refund.ember_shard += back.ember_shard;
+          refund.aether_core += back.aether_core;
+          refund.gold += back.gold;
+        }
+        if (count === 0) {
+          set({ pending: false, done: null, refusal });
+          return;
+        }
+        try {
+          const after = await port.readProfile();
+          const gone = !after.inventory.items.some((item) => item.uid === get().selectedUid);
+          set({
+            profile: after,
+            pending: false,
+            refusal,
+            ...(gone ? { selectedUid: null, rerollIndex: null } : {}),
+            done: { kind: "batchSalvaged", baseId: "", count, refund },
+          });
+        } catch {
+          set({ pending: false, done: null, refusal: "WRITE_FAILED" });
+        }
       },
     };
   });
