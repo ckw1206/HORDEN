@@ -189,8 +189,8 @@ const HANDLERS: Handlers = {
   },
   StatusExpired(state, event) {
     if (event.targetHandle !== state.playerHandle) return;
-    const left = state.statusCounts[event.statusKind] - 1;
-    state.statusCounts[event.statusKind] = left > 0 ? left : 0;
+    // The sim sends it once the kind's last instance is gone (D-711).
+    state.statusCounts[event.statusKind] = 0;
     state.statusesDirty = true;
   },
   RoundStarted(state, event) {

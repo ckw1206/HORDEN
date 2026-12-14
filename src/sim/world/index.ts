@@ -24,7 +24,7 @@
  * cell size. It imports no `render`, `ui`, `app`, `three` or `react`.
  */
 
-export { sampleGroundHeight } from "./ground";
+export { sampleGroundHeight, terrainLiftAt } from "./ground";
 export type { ElevationVolume, GroundSurface } from "./ground";
 
 export {

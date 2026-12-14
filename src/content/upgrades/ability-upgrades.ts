@@ -1,6 +1,6 @@
 /**
- * The eight **`AbilityUpgrade`** records (`04` §6.4/§7.6, `R-10.1`) — one per
- * standard/starting ability. Each bumps an owned ability's level by one
+ * The **`AbilityUpgrade`** records (`04` §6.4/§7.6, `R-10.1`) — one per ability with a
+ * level track, pool skills included (D-711). Each bumps an owned ability's level by one
  * (`04` §6.3); each is data-only (`R-10.14`). The prerequisite requires the
  * ability to be owned (`R-10.10`), so an `AbilityUpgrade` is never offered for
  * an ability the build does not have.
@@ -143,6 +143,79 @@ export const abilityUpgradeCleave = abilityUpgrade(
   "提升劈斬的等級（+1 級）。需已裝備該技能。",
 );
 
+/** `up_ability_cleaving_wave` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeCleavingWave = abilityUpgrade(
+  "cleaving_wave",
+  "cleaving_wave",
+  "Cleaving Wave +",
+  "Level up Cleaving Wave (+1 level). Needs it equipped.",
+  "劈浪劍氣 +",
+  "提升劈浪劍氣的等級（+1 級）。需已裝備該技能。",
+);
+/** `up_ability_creeping_blight` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeCreepingBlight = abilityUpgrade(
+  "creeping_blight",
+  "creeping_blight",
+  "Creeping Blight +",
+  "Level up Creeping Blight (+1 level). Needs it equipped.",
+  "蔓延枯萎 +",
+  "提升蔓延枯萎的等級（+1 級）。需已裝備該技能。",
+);
+/** `up_ability_glacial_bloom` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeGlacialBloom = abilityUpgrade(
+  "glacial_bloom",
+  "glacial_bloom",
+  "Glacial Bloom +",
+  "Level up Glacial Bloom (+1 level). Needs it equipped.",
+  "冰川綻放 +",
+  "提升冰川綻放的等級（+1 級）。需已裝備該技能。",
+);
+/** `up_ability_skyfall_volley` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeSkyfallVolley = abilityUpgrade(
+  "skyfall_volley",
+  "skyfall_volley",
+  "Skyfall Volley +",
+  "Level up Skyfall Volley (+1 level). Needs it equipped.",
+  "天墜箭雨 +",
+  "提升天墜箭雨的等級（+1 級）。需已裝備該技能。",
+);
+/** `up_ability_thornline_eruption` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeThornlineEruption = abilityUpgrade(
+  "thornline_eruption",
+  "thornline_eruption",
+  "Thornline Eruption +",
+  "Level up Thornline Eruption (+1 level). Needs it equipped.",
+  "荊線地刺 +",
+  "提升荊線地刺的等級（+1 級）。需已裝備該技能。",
+);
+/** `up_ability_thornstorm_flurry` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeThornstormFlurry = abilityUpgrade(
+  "thornstorm_flurry",
+  "thornstorm_flurry",
+  "Thornstorm Flurry +",
+  "Level up Thornstorm Flurry (+1 level). Needs it equipped.",
+  "棘嵐連斬 +",
+  "提升棘嵐連斬的等級（+1 級）。需已裝備該技能。",
+);
+/** `up_ability_thunderfall` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeThunderfall = abilityUpgrade(
+  "thunderfall",
+  "thunderfall",
+  "Thunderfall +",
+  "Level up Thunderfall (+1 level). Needs it equipped.",
+  "雷電術 +",
+  "提升雷電術的等級（+1 級）。需已裝備該技能。",
+);
+/** `up_ability_wheeling_blade` (D-711: the pool skill had a level track but no card to climb it). */
+export const abilityUpgradeWheelingBlade = abilityUpgrade(
+  "wheeling_blade",
+  "wheeling_blade",
+  "Wheeling Blade +",
+  "Level up Wheeling Blade (+1 level). Needs it equipped.",
+  "迴旋刃 +",
+  "提升迴旋刃的等級（+1 級）。需已裝備該技能。",
+);
+
 /** The ability-upgrade records, in declaration order. */
 export const ABILITY_UPGRADES: readonly UpgradeDef[] = [
   abilityUpgradeCinderBolt,
@@ -156,4 +229,12 @@ export const ABILITY_UPGRADES: readonly UpgradeDef[] = [
   abilityUpgradeSwiftshot,
   abilityUpgradeEmberMote,
   abilityUpgradeCleave,
+  abilityUpgradeCleavingWave,
+  abilityUpgradeCreepingBlight,
+  abilityUpgradeGlacialBloom,
+  abilityUpgradeSkyfallVolley,
+  abilityUpgradeThornlineEruption,
+  abilityUpgradeThornstormFlurry,
+  abilityUpgradeThunderfall,
+  abilityUpgradeWheelingBlade,
 ];

@@ -55,7 +55,7 @@ There is no timer-based end in Classic.
 
 **R-1.12 — Survival mode rules.** `RUN_MODE_SURVIVAL` is endless on a single arena (region 1's, `region_verdant_outer`; `07` §10.6). It has no regions and no portals. Rules:
 - Difficulty scalar `D(t)` (R-11.5) ramps with elapsed run time without a region term.
-- An **elite wave** spawns every `SURVIVAL_ELITE_PERIOD_S = 60` s, adding `SURVIVAL_ELITE_BUDGET_MULT = 2.0` × the current spawn rate for `SURVIVAL_ELITE_WINDOW_S = 10` s.
+- An **elite wave** spawns every `SURVIVAL_ELITE_PERIOD_S = 60` s, adding `SURVIVAL_ELITE_BUDGET_MULT = 2.0` × the current spawn rate for `SURVIVAL_ELITE_WINDOW_S = 10` s, and `ELITE_WAVE_GUARANTEED_ELITES` elite is force-spawned as it opens, as in R-1.7 (`DECISIONS.md` D-711).
 - A **periodic boss** spawns every `SURVIVAL_BOSS_PERIOD_S = 180` s. The boss is drawn in cycle order from `[guardian_rootbeast, finalboss_rootheart]`; its HP and damage are scaled by `D(t)` (R-12.11). Bosses do not award region Essence.
 - The run ends only on player death or manual exit. There is no victory state; results are scored by R-1.13.
 
@@ -679,11 +679,11 @@ _The modifier an elite carries is drawn from `STREAM_SIM` when the spawn drain r
 | player level | `1 + 0.02 × (playerLevel - 1)` | — |
 | setting | `1.0` Normal; `0.5` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT_EASY`, `DIFFICULTY_SETTING_MULT_NORMAL`, `DIFFICULTY_SETTING_MULT_HARD` |
 
-`t` is `runTimeS` (R-1.15). `D` is clamped to `[DIFFICULTY_MIN = 0.8, DIFFICULTY_MAX = 6.0]`.
+`t` is `runTimeS` (R-1.15). `D` is clamped to `[DIFFICULTY_MIN = 0.8, DIFFICULTY_MAX = 6.0]`; Survival has no upper clamp (R-18.19).
 
 **Amendment (`DECISIONS.md` D-569):** `DIFFICULTY_SETTING_MULT_EASY` is `0.5`, the value at which the Easy no-build target of R-11.25 is met. While the unclamped product is below `DIFFICULTY_MIN` (early region 1 on Easy) `D` is the clamp's `0.8`, so the Easy multiplier acts once the other factors lift the product past it.
 
-_Why: `DIFFICULTY_MAX = 6.0` is the cap at which a bot-driven Classic run on all three settings reaches a legal victory (`tools/balance-probe.mjs`, `DECISIONS.md` D-448). A late encounter reads at most `D = 6.0` through R-11.6 and R-12.11; the ramp factors still lift `D` to the cap, and R-18.19's late-Survival plateau follows the same value._
+_Why: `DIFFICULTY_MAX = 6.0` is the cap at which a bot-driven Classic run on all three settings reaches a legal victory (`tools/balance-probe.mjs`, `DECISIONS.md` D-448). A late encounter reads at most `D = 6.0` through R-11.6 and R-12.11; the ramp factors still lift `D` to the cap. Survival does not plateau (R-18.19, `DECISIONS.md` D-711)._
 
 **R-11.6 — Stat scaling.** Enemy maxHealth scales with `D` as `maxHealth × (1 + 0.6 × (D - 1))`; enemy damage scales as `damage × (1 + 0.35 × (D - 1))`; move speed scales as `moveSpeed × (1 + 0.05 × (D - 1))` capped at `ENEMY_SPEED_CAP_MPS = 9.0`. Attack intervals do not scale below `ENEMY_ATTACK_INTERVAL_FLOOR_S = 0.35`.
 
@@ -1392,7 +1392,7 @@ Every named constant introduced above. Value, unit, owning rule.
 
 **R-18.18 — Zero-length move vector.** A zero move vector never produces NaN: normalization guards against magnitude < `EPS_NORM = 1e-6` by returning zero.
 
-**R-18.19 — Difficulty clamp under long Survival runs.** `D` is clamped at `DIFFICULTY_MAX` (R-11.5), so a very long Survival run plateaus rather than diverging numerically.
+**R-18.19 — Difficulty under long Survival runs.** In Survival `D` has no upper clamp: it keeps rising linearly with run time for as long as the run lasts, so monsters never stop growing. Only stats grow without bound: enemy counts stay capped by `MAX_ENEMIES_ALIVE` and the per-tick spawn cap (R-11.14), and move speed by `ENEMY_SPEED_CAP_MPS` (R-11.6), so the performance budgets hold (`DECISIONS.md` D-711).
 
 **R-18.20 — Reroll with an empty pool.** If a reroll is used when no eligible upgrade remains (all maxed), the reroll is refunded and the screen falls back to R-9.11.
 
