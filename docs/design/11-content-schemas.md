@@ -152,9 +152,9 @@ Owned by R-15.8 (`01` §15) and filled in by `05` §5.4, `05` §10.5, and `04` �
 
 ```ts
 interface CharacterDef {
-  id: string;                       // slug; "emberling" | "aquafin" | "thornback" (R-15.7)
-  displayName: string;              // original IP (init brief §1.2)
-  description: string;              // character-select copy (init brief §12.2)
+  id: string;                       // slug; "emberling" | "aquafin" | "thornback" (R-15.7); an
+                                    // internal key, never shown: the player sees the played
+                                    // class's hero, ClassDef.heroName (D-562, D-686)
   modelId: string;                  // presentation key (09-presentation)
 
   // --- base stats (reference profile "kinematics_default", R-3.1, R-15.8) ---
@@ -187,8 +187,6 @@ interface StatModifier {            // R-15.8 modifiers; same pools as upgrades 
 ```ts
 {
   id: "emberling",
-  displayName: "Emberling",
-  description: "A cinder-quick spark that burns what it cannot outrun.",
   modelId: "creature_emberling",
   baseMaxHealth: 100,
   baseMoveSpeedMult: 1.05,
@@ -205,7 +203,7 @@ interface StatModifier {            // R-15.8 modifiers; same pools as upgrades 
 
 **Must resolve.** `startingAbilityId` and `ultimateId` → `AbilityDef` (§5.2/§5.3); `ultimateId`'s def must have `isUltimate: true`; a **non-null** `passiveTraitId` → an `UpgradeDef` of category `Passive` (§5.4), and a null one resolves to nothing and is valid; `unlockRequirementId` → an `UnlockDef` (§5.16); every `compatibleTags` entry across the whole registry must be a member of some character's `tags` (or `"any"`).
 
-**P2 records (`DECISIONS.md` D-91).** The three MVP records carry equal `baseMaxHealth`, `baseMoveSpeedMult`, `statModifiers` and `tags` (`R-15.8`'s amendment) and differ only in `startingAbilityId` and `ultimateId`; each sets `passiveTraitId: null`, which `08` §2.4 shows as "not in this phase". The example above shows a record with a passive, as the schema allows; it is not a P2 record. The validator accepts a null passive and still rejects an empty string. A content test (not the validator, so a later record may differ) asserts that the three shipped records are equal in every field except `id`, `displayName`, `description`, `modelId`, `startingAbilityId`, `ultimateId` and `unlockRequirementId`.
+**P2 records (`DECISIONS.md` D-91).** The three MVP records carry equal `baseMaxHealth`, `baseMoveSpeedMult`, `statModifiers` and `tags` (`R-15.8`'s amendment) and differ only in `startingAbilityId` and `ultimateId`; each sets `passiveTraitId: null`, which `08` §2.4 shows as "not in this phase". The example above shows a record with a passive, as the schema allows; it is not a P2 record. The validator accepts a null passive and still rejects an empty string. A content test (not the validator, so a later record may differ) asserts that the three shipped records are equal in every field except `id`, `modelId`, `startingAbilityId`, `ultimateId` and `unlockRequirementId`.
 
 #### 5.1.1 Directory-per-creature: the `creatures/` layout
 
@@ -1343,7 +1341,7 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
 ```ts
 {
   objectId: "emberling",                   // 16 §4.1 — 01 §15, 05 §10.6 fix the creature id
-  displayName: "Emberling",
+  displayName: "Maren",
   class: "player",
   contentKind: { kind: "character", id: "emberling" },
   modelId: "creature_emberling",           // §5.1's example, the shipped record's modelId
@@ -1614,7 +1612,7 @@ type AttachTarget =                  // the object the skin redraws (11.4.7 — 
 {
   id: "skin_emberling_ashfall",
   version: "1.0",
-  displayName: "Ashfall Emberling",
+  displayName: "Ashfall Maren",
   description: "A cooler, smoke-grey coat over the same cinder frame.",
   modelId: "TBD",                    // 16 §2.1: legal for `status: "placeholder"`.
                                      //   The real GLB lands later — §5.20.4. NOT invented here.

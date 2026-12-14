@@ -100,13 +100,11 @@ function boardArgs(q: BoardQuery) {
 
 function createLeaderboardClient(sb: SupabaseClient): LeaderboardClient {
   return {
-    async getProfile() {
-      const { data, error } = await sb.rpc("leaderboard_my_profile");
+    async join() {
+      const { data, error } = await sb.rpc("leaderboard_join");
       if (error) throw new Error(error.message);
-      const p = data as { display_name?: string; hidden?: boolean } | null;
-      return p?.display_name === undefined
-        ? null
-        : { displayName: p.display_name, hidden: p.hidden === true };
+      const p = data as { display_name: string; hidden: boolean; created: boolean };
+      return { displayName: p.display_name, hidden: p.hidden, created: p.created };
     },
     async setProfile(displayName, hidden): Promise<ProfileResult> {
       const { data, error } = await sb.rpc("leaderboard_set_profile", {
@@ -118,10 +116,6 @@ function createLeaderboardClient(sb: SupabaseClient): LeaderboardClient {
       if (r.status === "ok") return { ok: true };
       const reason = PROFILE_REASONS.find((x) => x === r.reason);
       return { ok: false, reason: reason ?? "unknown" };
-    },
-    async leave() {
-      const { error } = await sb.rpc("leaderboard_leave");
-      if (error) throw new Error(error.message);
     },
     async submit(tapeBase64, claim): Promise<SubmitResult> {
       const { data, error } = await sb.rpc("run_submit", { p_tape: tapeBase64, p_claim: claim });

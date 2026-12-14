@@ -22,13 +22,19 @@
  */
 
 import { createBestiaryTracker } from "./bestiary-tracker";
-import type { EventSink, RunDifficulty, RunSetup, RunUiBridge } from "@/core/contracts";
+import type {
+  EventSink,
+  RunDifficulty,
+  RunHistoryEntry,
+  RunSetup,
+  RunUiBridge,
+} from "@/core/contracts";
 import type { GearLevelled } from "@/content/gear";
 import type { TreeAllocation } from "@/content/skill-trees";
 import type { ContentRegistry } from "@/content/registry";
 import type { SettingsModel } from "@/core/contracts";
 import type { RunResult, Sim } from "@/sim";
-import type { ResultsLootSettle, ResultsPersistence } from "@/ui/overlays";
+import type { ResultsLootSettle, ResultsPersistence, ResultsRank } from "@/ui/overlays";
 import { createRunUiStore, type RunUiStore } from "@/ui";
 import { createRunSim, loadRunContent } from "./create-run-sim";
 import { createRunDriver, type RunDriverDeps } from "./run-driver";
@@ -91,9 +97,12 @@ export interface RunLifecycleDeps extends Pick<
   readonly build?: string;
   /**
    * Called once when an unmodified run ends and its tape is ready. Absent, runs are not
-   * recorded at all (no allocation for a recorder that nobody reads).
+   * recorded at all (no allocation for a recorder that nobody reads). `onRank` reports where the
+   * run stands on its board, each time that changes, for the results screen.
    */
-  readonly onRunRecorded?: (run: RecordedRun) => void;
+  readonly onRunRecorded?: (run: RecordedRun, onRank: (rank: ResultsRank) => void) => void;
+  /** True while the player is signed in to cloud save; read as the run ends. */
+  readonly signedIn?: () => boolean;
 }
 
 /** One run route's controller. */
@@ -142,6 +151,12 @@ interface RunState {
   balance: number | undefined;
   /** What the loot credit did at the caps (`R-23.8`, `R-23.17`); unknown until the conversion commits. */
   loot: ResultsLootSettle | undefined;
+  /** Signed in to cloud save when the run ended. */
+  cloud: boolean;
+  /** The run's leaderboard submission; unknown until it is submitted. */
+  rank: ResultsRank | undefined;
+  /** `12` §17 — the play history entry, built at the results edge; `null` before it. */
+  history: RunHistoryEntry | null;
 }
 
 /** What `start` fixed for this route: the setup the driver rebuilds from on every Retry. */
@@ -187,7 +202,9 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       next.saving === persistence.saving &&
       next.kept === persistence.kept &&
       next.balance === persistence.balance &&
-      next.loot === persistence.loot
+      next.loot === persistence.loot &&
+      next.cloud === persistence.cloud &&
+      next.rank === persistence.rank
     ) {
       return;
     }
@@ -204,6 +221,8 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       kept: state.keep === "kept",
       ...(state.balance === undefined ? {} : { balance: state.balance }),
       ...(state.loot === undefined ? {} : { loot: state.loot }),
+      ...(state.cloud ? { cloud: true } : {}),
+      ...(state.rank === undefined ? {} : { rank: state.rank }),
     });
   }
 
@@ -264,9 +283,42 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       keep: "idle",
       balance: undefined,
       loot: undefined,
+      cloud: false,
+      rank: undefined,
+      history: null,
     };
     setPersistence(GUEST_IDLE);
     return sim;
+  }
+
+  /**
+   * `12` §17 — the play history entry for the finished run: the frozen result, the build picks in
+   * order and the defense figures, as the results screen shows them. The id pairs the wall-clock
+   * end time with the seed, so two devices never mint the same id for different runs.
+   */
+  function historyEntry(
+    state: RunState,
+    result: RunResult,
+    ui: ReturnType<RunUiStore["getState"]>,
+  ): RunHistoryEntry | null {
+    if (started === null) return null;
+    const endedAt = Date.now(); // wall clock at L6 is legal; the sim never reads it (R-16.3)
+    return {
+      id: `${endedAt}-${state.seed}`,
+      endedAt,
+      creatureId: state.creatureId,
+      difficulty: started.setup.difficulty,
+      summary: result,
+      picks: ui.tally.picks.map((pick) => ({
+        upgradeDefId: pick.upgradeDefId,
+        category: pick.category,
+        newLevel: pick.newLevel,
+      })),
+      defense:
+        ui.defense === null
+          ? null
+          : { roundsCleared: ui.defense.roundsCleared, devotionEarned: ui.defense.devotionEarned },
+    };
   }
 
   /** Hand the finished run's tape to the shell, unless the run was modified. */
@@ -278,14 +330,20 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     try {
       const tape = await driver.finishRecording();
       if (tape === null || isRunModified() || run !== state) return;
-      deps.onRunRecorded({
-        tape,
-        result,
-        setup,
-        seed: state.seed,
-        contentVersion: (deps.content ?? loadRunContent()).contentVersion,
-        hasBuild,
-      });
+      deps.onRunRecorded(
+        {
+          tape,
+          result,
+          setup,
+          seed: state.seed,
+          contentVersion: (deps.content ?? loadRunContent()).contentVersion,
+          hasBuild,
+        },
+        (rank) => {
+          state.rank = rank;
+          publish(state);
+        },
+      );
     } catch {
       // A tape that cannot be built is a run that is not ranked; the run itself is unaffected.
     }
@@ -384,11 +442,19 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     if (frozen === null) return;
     live.result = frozen;
     live.rankStarted = true;
+    if (deps.signedIn?.() === true) {
+      live.cloud = true;
+      publish(live);
+    }
+    live.history = historyEntry(live, frozen, state);
     void offerRecording(live, frozen);
-    // Every end path saves the run on its own: rank first, then the account half (no prompt).
+    // Every end path saves the run on its own: rank first, then the play history and the account
+    // half (no prompt). The history shares the rank's write gate, so a modified run is not listed.
     queueMicrotask(() => {
       void settleRank(live).then((writable) => {
-        if (writable && run === live) keepRun(live, 1);
+        if (!writable || run !== live) return;
+        if (live.history !== null) void deps.save.appendRunHistory(live.history);
+        keepRun(live, 1);
       });
     });
   });

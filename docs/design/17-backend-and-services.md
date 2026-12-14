@@ -72,10 +72,10 @@ Google Cloud Console needs an OAuth client (consent screen, authorised redirect 
 The server stores **opaque envelopes**, exactly the shape `12-save.md` §4 defines, one row per local record. It never interprets the payload in phase 1, which keeps the server unaware of save format changes (the client migrates, §9.6).
 
 ```sql
--- one row per (user, store, key). key is '' for profile and settings, the character id for characters.
+-- one row per (user, store, key). key is '' for profile, settings and history, the character id for characters.
 create table saves (
   user_id     uuid not null references auth.users on delete cascade,
-  store       text not null check (store in ('profile','settings','characters')),
+  store       text not null check (store in ('profile','settings','characters','history')),
   key         text not null default '',
   envelope    jsonb not null,            -- the SaveEnvelope, verbatim
   rev         bigint not null default 1, -- server revision, +1 per accepted write
@@ -130,6 +130,7 @@ For each record, compare the local state with `baseRev`'s snapshot and the cloud
 **Diverged resolution (recommended policy).**
 - `profile`: not auto-merged. Currencies, purchases and `lastSettledRunId` are not mergeable without double counting or loss, and R-15.4's idempotency key (`lastSettledRunId`) is per local history. The player sees one prompt with both summaries (Essence, unlocks count, runs settled, last played) and picks **Keep this device** or **Keep cloud**. The loser is written to the local backup store first, so the choice can be undone from a recovery screen.
 - `characters/<id>`: same prompt rule per character, but the default highlight is the record with the higher rank tier, since the rank is monotonic (`12-save.md` §5.5).
+- `history` (`12-save.md` §17, D-693): **merged, silently.** The play history is a list of finished runs and holds nothing earned, so the client merges the two lists (union by id, local copy wins a shared id, capped), stores the merge and uploads it on the cloud's revision. `backend/migrations/0008_run_history.sql` adds the store to the table check and to `save_put`.
 - `settings`: **last writer wins, silently.** Settings are low value and there is no safe merge to prompt about. (Open: whether settings sync at all, §13.)
 - Never auto-delete: keeping the cloud copy writes the replaced local copy into the local backup slot first. Keeping this device overwrites the cloud copy (the server holds one row per record), and the dialog says so.
 
@@ -198,7 +199,7 @@ Open items that stay with the owner: sign-in prompt placement (camp screen only 
 - `SaveService` gained `exportRecord`, `listCharacterIds` and `applyRemote`. `applyRemote` validates the downloaded envelope with the same attempt pipeline a local load uses, writes it through `writeRecordWithRotation` (so the replaced local copy becomes the backup), then reinstalls the cache.
 - Configuration is `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. When either is unset, cloud save is disabled and the game behaves as before.
 - UI: `src/ui/settings/cloud-panel.tsx` adds the Cloud save block to the Settings tab's Progress section (sign-in, status, sync now, sign out, delete my cloud data, privacy link) and `CloudConflictDialog`, mounted in the hub shell so it shows wherever the player is. The UI sees only the `CloudPort` of `cloud-view.ts`; `src/app/cloud/` implements it. Reconcile runs at boot, on sign-in and on "Sync now"; uploads run 15 seconds after a local profile change and every 60 seconds; nothing runs while a run is live. Settings and records re-read after a download.
-- `public/privacy.html` is draft text for the owner to review; its contact line is a placeholder.
+- `public/privacy.html` is draft text for the owner to review. Owner and contact (owner, 2026-12-13): KyleLabs Co., service@kylelabs.site; the pages' other placeholders are still open.
 - The Noto Sans TC subset was rebuilt for the new zh-Hant strings (same upstream file, hash recorded in `public/fonts/README.md`).
 
 ---
@@ -207,7 +208,7 @@ Open items that stay with the owner: sign-in prompt placement (camp screen only 
 
 ### 15.1 Goals and non-goals
 
-**Goals.** A signed-in player who has joined the boards sees their finished runs ranked per mode, hero and difficulty. Every ranked figure comes from a replay of the run on a machine the owner controls; nothing the browser says is ranked. Joining is optional, leaving is one button, and the game never waits on any of it.
+**Goals.** Every signed-in player is on the boards and sees their finished runs ranked per mode, hero and difficulty. Every ranked figure comes from a replay of the run on a machine the owner controls; nothing the browser says is ranked. The one choice is the display name, and the game never waits on any of it (D-692).
 
 **Non-goals.** No daily boards in this build (§15.8 designs them). No Challenge or custom-map boards. No anti-bot detection: a replay proves the sim produced the result from those inputs, not that a human supplied them (§15.7). No change to the sim, to `RunResult`, to the save format or to cloud save; the board never reads `saves`.
 
@@ -246,16 +247,17 @@ The client build id (`VITE_BUILD_ID`) and the worker's `BUILD_ID` must be equal.
 
 ### 15.5 Client flow
 
-After a run reaches `RUN_RESULTS` the lifecycle finishes the tape (sealed hash, gzip) and hands the shell a `RecordedRun` unless the run was modified. A recorder exists only when cloud save is configured. The cloud controller submits when the player is signed in, has joined, has not switched auto-submit off, and the run is rankable. The player sees one-line notices (queued, then verified, not accepted or out of date), the Settings panel lists the last five submissions with their verdicts, and a failed or refused submission leaves the local save untouched. Submitting is never part of "Keep progress".
+After a run reaches `RUN_RESULTS` the lifecycle finishes the tape (sealed hash, gzip) and hands the shell a `RecordedRun` unless the run was modified. A recorder exists only when cloud save is configured. The cloud controller submits when the player is signed in, their leaderboard profile has loaded, and the run is rankable. The player sees one-line notices (queued, then verified, not accepted or out of date), the Settings panel lists the last five submissions with their verdicts, and a failed or refused submission leaves the local save untouched. Submitting is never part of "Keep progress".
 
 ### 15.6 Boards, names and privacy
 
 - **Boards:** one per (mode, hero, difficulty, map, content version). Classic ranks the fastest verified victory; Survival ranks the highest verified score. A player has one best entry per board; ties break by earlier verification. Gear and tree are allowed and marked with a star, because the server cannot prove the player earned them (§15.7). A content-version change starts new boards.
 - **Reads:** `leaderboard_top` (a page, up to 100) and `leaderboard_my_rank`. Both are security-definer functions that return display names, never user ids, emails or Google names. `leaderboard_top` is open to signed-out readers.
-- **Names:** chosen by the player at joining, 2 to 16 characters, unique case-insensitively, no control characters and none of the characters < > & " ' ` or backslash, changeable once every ten minutes. There is no default name and no profanity list; the owner can ban a user in SQL (`leaderboard_ban`), which removes them from every board.
-- **Hide:** a hidden player's runs are still verified, but their name is not listed.
-- **Leave:** removes profile, entries and submissions; the account stays. **Delete my cloud data** (phase 1) deletes the auth user and, through `on delete cascade`, every leaderboard row.
-- **Where:** a Leaderboards block under Cloud save in Settings > Progress (design-system toggles and segmented controls, en and zh-Hant). It was the smallest place that needed no new hub tab, store or route; a dedicated tab is a follow-up.
+- **Joining:** automatic. After sign-in the client calls `leaderboard_join()` (`0007_leaderboard_autojoin.sql`), which returns the caller's profile and, the first time, creates it under a default name `Player` plus the first six hex characters of the user id (more characters if that name is taken). The first rename is not rate-limited. When the call created the profile, the hub shows a one-time name prompt (Save or Later); the name can be changed later in Settings. Every verified run is submitted; there is no auto-submit toggle.
+- **Names:** 2 to 16 characters, unique case-insensitively, no control characters and none of the characters < > & " ' ` or backslash, changeable once every ten minutes. There is no profanity list; the owner can ban a user in SQL (`leaderboard_ban`), which removes them from every board.
+- **Hide:** a hidden player's runs are still verified, but their name is not listed. The game has no control for it; only SQL sets the flag, and a rename keeps it.
+- **Leaving:** there is no leave control. **Delete my cloud data** (phase 1) deletes the auth user and, through `on delete cascade`, every leaderboard row.
+- **Where:** a Leaderboards block under Cloud save in Settings > Progress (the display name field, the board filters and the player's recent runs, en and zh-Hant), shown only when cloud save is configured. The board filters are mode, hero (labelled with the class hero, `Maren (Mage)`) and difficulty, each a key of `leaderboard_entries`. It was the smallest place that needed no new hub tab, store or route; a dedicated tab is a follow-up.
 - The privacy page must name the leaderboard data (display name, verified results, submitted tapes kept until a verdict) before public sign-in.
 
 ### 15.7 Anti-abuse, and what verification does not prove
@@ -270,10 +272,10 @@ A daily board needs a shared seed. The server would expose `daily_seed()` (a has
 
 ### 15.9 Operations
 
-1. Apply `backend/migrations/0002_leaderboards.sql` in the SQL editor, after 0001.
+1. Apply `backend/migrations/0002_leaderboards.sql` in the SQL editor, after 0001, then `0007_leaderboard_autojoin.sql` after 0006.
 2. The release workflow sets the build id (the release commit's short sha) in the image; nothing to set by hand.
 3. On the worker's machine copy `backend/verifier/verifier.env.example` to `verifier.env`, add the service-role key, then `docker compose up -d` in `backend/verifier`, which runs the same image as the game. Run `docker compose run --rm verifier node backend/verifier/worker.mjs --self-test` first; it replays a recorded bot run with no network. On each release, `docker compose up -d` on both machines (or the cron line in `backend/README.md`) pulls the new image.
-4. Update the privacy page, then test with two accounts: join, play a short Survival run to death, watch the status line go from checking to verified.
+4. Update the privacy page, then test with two accounts: sign in, pick a name, play a short Survival run to death, watch the status line go from checking to verified.
 5. Watch `select status, count(*) from run_submissions group by 1` and the worker log. Ban with `select leaderboard_ban('<uuid>', true)`.
 
 ### 15.10 Choices made on the owner's behalf
@@ -283,7 +285,7 @@ Each is reversible in one place.
 1. Free-tier Supabase plus a worker on the owner's own machine, polling over HTTPS with the service-role key (no inbound port, no database password on the worker).
 2. Boards per content version, so balance changes reset boards rather than mix scores.
 3. Gear and tree are allowed and marked, not forbidden (§15.7).
-4. Auto-submit is on by default for a joined player, behind a toggle; joining is the consent step and needs a name.
+4. Signing in is the consent step: every signed-in player is listed under a default name until they choose one, and every verified run is submitted (D-692).
 5. Survival counts deaths as well as wins; Classic counts victories only; abandoned runs are never ranked.
 6. Tapes are deleted at verdict; only the verdict and the replay's figures stay.
 7. Display names are unique and self-chosen, with no word filter; moderation is a ban switch.
@@ -293,7 +295,7 @@ Each is reversible in one place.
 ### 15.11 Implementation notes (as built)
 
 - `src/app/replay/` holds the tape format, recorder and `replayTape`; the run driver records through the loop's step seam and a wrapper over the UI bridge; `RunLifecycle` hands the finished tape to the shell.
-- `backend/migrations/0002_leaderboards.sql` and its tests (`backend/test/run.sh` runs them on a plain Postgres with a Supabase stub; they are not in CI, which has no Postgres).
+- `backend/migrations/0002_leaderboards.sql`, `0007_leaderboard_autojoin.sql` and their tests (`backend/test/run.sh` runs them on a plain Postgres with a Supabase stub; they are not in CI, which has no Postgres).
 - `backend/verifier/` (`verify.ts`, `worker.mjs`, `self-test.ts`, `docker-compose.yml`, which runs the released `preview` image).
 - `services/cloud` gained `LeaderboardClient`; `app/cloud/leaderboard-controller.ts` implements the UI's `LeaderboardPort`; `ui/settings/leaderboard-panel.tsx` draws it.
 - The tape's discriminator field is `op`, not `kind`, because NS-1 reserves `kind` branches for content registries.

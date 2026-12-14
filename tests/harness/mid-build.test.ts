@@ -68,7 +68,7 @@ describe("mid build", () => {
     },
   );
 
-  it("R-23.15 R-22.8: createRunSim folds the Emberling's mid build into the run's build", () => {
+  it("R-23.15 R-22.8: createRunSim folds Maren's mid build into the run's build", () => {
     const setup = {
       runSeed: 1,
       mode: "classic",

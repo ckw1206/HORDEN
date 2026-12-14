@@ -30,7 +30,7 @@ const FILE = "content/creatures/test.ts";
 const resolver = createContentResolver();
 const ember = CHARACTER_DEFS[0]!;
 
-/** `R-15.8` — a copy of the Emberling record with `overrides` applied. */
+/** `R-15.8` — a copy of Maren's record (`emberling`) with `overrides` applied. */
 function variant(overrides: Partial<CharacterDef>): CharacterDef {
   return { ...ember, ...overrides };
 }
@@ -41,7 +41,7 @@ describe("creature records (R-15.7, R-15.8, D-91)", () => {
     expect(START_CREATURE_IDS).toEqual(["emberling", "aquafin", "thornback"]);
     const store = createCreatureStore();
     expect(store.kind).toBe(CREATURE_STORE_KIND);
-    expect(store.get("aquafin")?.displayName).toBe("Aquafin");
+    expect(store.get("aquafin")?.classId).toBe("archer");
     expect(charactersById().get("thornback")?.id).toBe("thornback");
   });
 

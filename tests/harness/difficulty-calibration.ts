@@ -1,6 +1,6 @@
 /**
  * `R-11.25` — the difficulty calibration targets, asserted against whole Classic runs of the play
- * bot (`tests/harness/play-bot.ts`, `driveRun`) as the Emberling (`DECISIONS.md` D-569). The gate
+ * bot (`tests/harness/play-bot.ts`, `driveRun`) as Maren (`DECISIONS.md` D-569). The gate
  * is split across `tests/headless/difficulty-calibration-*.test.ts` so the worker pool runs its
  * parts side by side (D-582 (e)); this module holds everything they share.
  *

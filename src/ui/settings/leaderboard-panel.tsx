@@ -1,11 +1,11 @@
 /**
  * `ui/settings/leaderboard-panel` — the Leaderboards block under Cloud save in the Settings tab
- * (`17-backend-and-services.md` §15.6): join with a display name, pick a board, read it, see
+ * (`17-backend-and-services.md` §15.6): change your display name, pick a board, read it, see
  * where your recent runs stand. It reads one {@link LeaderboardPort} and knows nothing behind it.
  */
 
-import { useState, useSyncExternalStore } from "react";
-import { Confirm, formatNumber, Notice, type Locale } from "../root/kit";
+import { useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { formatNumber, Notice, type Locale } from "../root/kit";
 import { leaderboardStrings, type LeaderboardStrings } from "./leaderboard-strings";
 import type {
   BoardDifficulty,
@@ -21,10 +21,9 @@ const MESSAGE_KEY: Readonly<Record<LeaderboardMessage, keyof LeaderboardStrings>
   nameTaken: "nameTaken",
   rateLimited: "rateLimited",
   failed: "failed",
-  left: "left",
 };
 
-const STATUS_KEY: Readonly<Record<SubmissionView, keyof LeaderboardStrings>> = {
+export const STATUS_KEY: Readonly<Record<SubmissionView, keyof LeaderboardStrings>> = {
   queued: "statusQueued",
   verified: "statusVerified",
   rejected: "statusRejected",
@@ -107,6 +106,133 @@ export function useLeaderboardState(port: LeaderboardPort) {
   return useSyncExternalStore(port.subscribe, port.getState, port.getState);
 }
 
+function NameInput({
+  id,
+  t,
+  value,
+  disabled,
+  onChange,
+  autoFocus,
+}: {
+  readonly id: string;
+  readonly t: LeaderboardStrings;
+  readonly value: string;
+  readonly disabled: boolean;
+  readonly onChange: (value: string) => void;
+  readonly autoFocus?: boolean;
+}) {
+  return (
+    <input
+      id={id}
+      className="hz-lb-input"
+      data-testid={id === "hz-lb-name" ? "lb-name" : "lb-prompt-name"}
+      type="text"
+      maxLength={16}
+      value={value}
+      placeholder={t.namePlaceholder}
+      disabled={disabled}
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+function LeaderboardMessageNotice({
+  t,
+  message,
+}: {
+  readonly t: LeaderboardStrings;
+  readonly message: LeaderboardMessage | null;
+}) {
+  return message === null ? null : (
+    <Notice
+      text={t[MESSAGE_KEY[message]]}
+      tone={message === "saved" ? "kept" : "warning"}
+      testId="lb-message"
+    />
+  );
+}
+
+/**
+ * The prompt after the first sign-in (`17` §15.6): the player is already on the boards under a
+ * default name and may type their own. Later, or Esc, keeps the default; Settings can change it.
+ * It renders nothing unless the controller asks for it.
+ */
+export function LeaderboardNamePrompt({
+  port,
+  locale,
+}: {
+  readonly port: LeaderboardPort;
+  readonly locale: Locale;
+}) {
+  const state = useLeaderboardState(port);
+  const [draft, setDraft] = useState<string | null>(null);
+  if (!state.namePrompt) return null;
+  const t = leaderboardStrings(locale);
+  const name = draft ?? state.displayName ?? "";
+  return (
+    <div
+      className="hz-window hz-confirm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="hz-lb-prompt-title"
+      data-testid="lb-name-prompt"
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        port.closeNamePrompt();
+      }}
+    >
+      <div className="hz-window-bar">
+        <h2 id="hz-lb-prompt-title" className="hz-window-title">
+          {t.welcomeTitle}
+        </h2>
+      </div>
+      <div className="hz-window-body">
+        <p className="hz-confirm-message">{t.welcomeMessage}</p>
+        <label className="hz-setting-label" htmlFor="hz-lb-prompt-name">
+          {t.nameLabel}
+        </label>
+        <NameInput
+          id="hz-lb-prompt-name"
+          t={t}
+          value={name}
+          disabled={state.busy}
+          onChange={setDraft}
+          autoFocus
+        />
+        <LeaderboardMessageNotice t={t} message={state.message} />
+        <div className="hz-confirm-actions">
+          <button
+            type="button"
+            className="hz-btn"
+            data-variant="primary"
+            data-testid="lb-prompt-save"
+            disabled={state.busy || name.trim().length < 2}
+            onClick={() =>
+              name.trim() === state.displayName
+                ? port.closeNamePrompt()
+                : port.saveProfile(name.trim())
+            }
+          >
+            {t.save}
+          </button>
+          <button
+            type="button"
+            className="hz-btn"
+            data-testid="lb-prompt-later"
+            disabled={state.busy}
+            onClick={port.closeNamePrompt}
+          >
+            {t.later}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function LeaderboardRows({
   port,
   locale,
@@ -118,8 +244,6 @@ export function LeaderboardRows({
   const t = leaderboardStrings(locale);
   const zh = locale === "zh-Hant-TW";
   const [draft, setDraft] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const joined = state.displayName !== null;
   const name = draft ?? state.displayName ?? "";
   const metric = state.selection.mode === "classic" ? t.colTime : t.colScore;
   const value = (v: number): string =>
@@ -143,17 +267,13 @@ export function LeaderboardRows({
               <label className="hz-setting-label" htmlFor="hz-lb-name">
                 {t.nameLabel}
               </label>
-              {joined ? null : <p className="hz-help">{t.joinHelp}</p>}
-              <input
+              <p className="hz-help">{t.nameHelp}</p>
+              <NameInput
                 id="hz-lb-name"
-                className="hz-lb-input"
-                data-testid="lb-name"
-                type="text"
-                maxLength={16}
+                t={t}
                 value={name}
-                placeholder={t.namePlaceholder}
                 disabled={state.busy}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={setDraft}
               />
             </div>
             <button
@@ -161,87 +281,16 @@ export function LeaderboardRows({
               className="hz-btn"
               data-variant="primary"
               data-testid="lb-save"
-              disabled={state.busy || name.trim().length < 2}
+              disabled={state.busy || name.trim().length < 2 || state.displayName === null}
               onClick={() => {
-                port.saveProfile(name.trim(), state.hidden);
+                port.saveProfile(name.trim());
                 setDraft(null);
               }}
             >
-              {joined ? t.save : t.join}
+              {t.save}
             </button>
           </div>
-          {joined ? (
-            <>
-              <div className="hz-setting" data-testid="lb-hidden">
-                <div className="hz-setting-text">
-                  <span className="hz-setting-label">{t.hideMe}</span>
-                  <p className="hz-help">{t.hideHelp}</p>
-                </div>
-                <button
-                  type="button"
-                  className="hz-toggle"
-                  aria-pressed={state.hidden}
-                  data-testid="lb-hidden-control"
-                  disabled={state.busy}
-                  onClick={() => port.saveProfile(state.displayName ?? name, !state.hidden)}
-                >
-                  {state.hidden ? t.on : t.off}
-                </button>
-              </div>
-              <div className="hz-setting" data-testid="lb-auto">
-                <div className="hz-setting-text">
-                  <span className="hz-setting-label">{t.autoSubmit}</span>
-                  <p className="hz-help">{t.autoSubmitHelp}</p>
-                </div>
-                <button
-                  type="button"
-                  className="hz-toggle"
-                  aria-pressed={state.autoSubmit}
-                  data-testid="lb-auto-control"
-                  onClick={() => port.setAutoSubmit(!state.autoSubmit)}
-                >
-                  {state.autoSubmit ? t.on : t.off}
-                </button>
-              </div>
-              <div className="hz-setting" data-testid="lb-leave">
-                <div className="hz-setting-text">
-                  <span className="hz-setting-label">{t.leave}</span>
-                  <p className="hz-help">{t.leaveHelp}</p>
-                </div>
-                <button
-                  type="button"
-                  className="hz-btn"
-                  data-variant="danger"
-                  data-testid="lb-leave-control"
-                  disabled={state.busy}
-                  onClick={() => setConfirming(true)}
-                >
-                  {t.leave}
-                </button>
-              </div>
-              {confirming ? (
-                <Confirm
-                  testId="lb-leave-confirm"
-                  title={t.leaveTitle}
-                  message={t.leaveMessage}
-                  safeLabel={t.leaveCancel}
-                  confirmLabel={t.leaveConfirm}
-                  onSafe={() => setConfirming(false)}
-                  onConfirm={() => {
-                    setConfirming(false);
-                    port.leave();
-                  }}
-                />
-              ) : null}
-            </>
-          ) : null}
-          {state.message === null ? null : (
-            <Notice
-              text={t[MESSAGE_KEY[state.message]]}
-              tone={state.message === "saved" || state.message === "left" ? "kept" : "warning"}
-              testId="lb-message"
-            />
-          )}
+          <LeaderboardMessageNotice t={t} message={state.message} />
         </>
       )}
 
@@ -345,7 +394,7 @@ export function LeaderboardRows({
         )}
       </div>
 
-      {state.signedIn && joined ? (
+      {state.signedIn && state.displayName !== null ? (
         <div data-testid="lb-recent">
           <h4 className="hz-setting-label">{t.recentHeading}</h4>
           {state.recent.length === 0 ? (

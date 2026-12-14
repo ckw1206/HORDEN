@@ -91,6 +91,7 @@ test("@UIv2-e2e Start to Results and back to Camp by keyboard alone", async ({ p
     ["armory", "armory"],
     ["tree", "skill-tree"],
     ["statistics", "statistics-screen"],
+    ["history", "history-screen"],
     ["settings", "settings-screen"],
   ] as const) {
     await page.keyboard.press("e");

@@ -8,6 +8,6 @@ import { describe } from "vitest";
 
 import { challengeTest } from "../harness/difficulty-calibration";
 
-describe("R-11.25 difficulty calibration, Swarm (bot, the Emberling, seeds 1-40)", () => {
+describe("R-11.25 difficulty calibration, Swarm (bot, Maren, seeds 1-40)", () => {
   challengeTest("swarm");
 });

@@ -1,5 +1,5 @@
 /**
- * `tide_lance` — the Aquafin starting ability (`04` §3.1 #2, `R-5.2`).
+ * `tide_lance` — the Water line shot of the ability pool (`04` §3.1 #2, `R-5.2`).
  * Water · projectile · interval.
  */
 

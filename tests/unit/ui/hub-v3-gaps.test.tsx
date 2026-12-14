@@ -9,7 +9,6 @@ import { describe, expect, it, vi } from "vitest";
 import { CHALLENGE_DEFS } from "@/content/challenges";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { CampView, HUB_CSS, HUB_STRINGS, tabLabel } from "@/ui/hub";
-import { CreatureDetails } from "@/ui/hub/creature-details";
 import { buildCreatureCards } from "@/ui/hub/hub-view";
 import { WINDOW_CSS } from "@/ui/root/kit";
 import { TopBar } from "@/ui/shell";
@@ -24,12 +23,13 @@ const bar = (active: (typeof HUB_TABS)[number]) =>
   );
 
 describe("top bar (UI v3 §5.2, 08 §16.1)", () => {
-  it("draws six tabs in the 08 §16.1 order, Skill Tree among them (R-15.15)", () => {
-    expect(HUB_TABS).toHaveLength(6);
+  it("draws seven tabs in the 08 §16.1 order, Skill Tree and History among them (R-15.15)", () => {
+    expect(HUB_TABS).toHaveLength(7);
     const html = bar("camp");
     const labels = [...html.matchAll(/data-testid="tab-([a-z]+)"[^>]*>([^<]+)</g)].map((m) => m[2]);
     expect(labels).toEqual(HUB_TABS.map((tab) => tabLabel(HUB_STRINGS, tab)));
     expect(labels).toContain("Skill Tree");
+    expect(labels).toContain("History");
   });
 
   it("marks exactly the active tab aria-current=page, whichever it is", () => {
@@ -83,24 +83,12 @@ describe("Camp (UI v3 §5.2, R-1.17, 08 §16.4)", () => {
       />,
     );
 
-  it("shows the class role line under the name, not the creature's own description", () => {
+  it("shows the class role line under the name", () => {
     const html = camp(null);
     const card = cards.find((c) => c.id === "emberling");
     expect(card?.roleLine).not.toBe("");
-    expect(card?.description).not.toBe(card?.roleLine);
     expect(html).toContain(`<strong>${card?.className}</strong>`);
     expect(html).toContain(`data-testid="detail-description">${card?.roleLine}</p>`);
-    expect(html).not.toContain(card?.description ?? "never");
-  });
-
-  it("falls back to the creature's own description when it is not a played class (Collection)", () => {
-    const base = CHARACTER_DEFS[0]!;
-    const stray = { ...base, id: "stray", classId: "no_such_class" } as unknown as typeof base;
-    const [card] = buildCreatureCards([stray], ["stray"]);
-    expect(card?.roleLine).toBe("");
-    expect(card?.description).not.toBe("");
-    const html = renderToStaticMarkup(<CreatureDetails card={card!} strings={HUB_STRINGS} />);
-    expect(html).toContain(`data-testid="detail-description">${card?.description}</p>`);
   });
 
   it("lists the class's stat modifiers as a Class traits block (職業特性) with signed percentages", () => {

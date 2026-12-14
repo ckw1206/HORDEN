@@ -4,10 +4,10 @@
  * Google; `supabase-backend.ts` is the one adapter and tests use a fake.
  */
 
-/** The three stores that sync, as in `saves.store`. */
-export type CloudStore = "profile" | "settings" | "characters";
+/** The four stores that sync, as in `saves.store` (`17` §8; `history` is `12-save.md` §17). */
+export type CloudStore = "profile" | "settings" | "characters" | "history";
 
-/** One record: `key` is `""` for profile and settings, the character id for characters. */
+/** One record: `key` is `""` for profile, settings and history, the character id for characters. */
 export interface RecordRef {
   readonly store: CloudStore;
   readonly key: string;
@@ -31,6 +31,8 @@ export type PutResult =
 export interface LeaderboardProfile {
   readonly displayName: string;
   readonly hidden: boolean;
+  /** True when this call put the player on the boards, under a default name. */
+  readonly created: boolean;
 }
 
 export type ProfileResult =
@@ -82,10 +84,9 @@ export type SubmitResult =
 
 /** The leaderboard calls (`17` §15). Reads work signed out; the rest need a session. */
 export interface LeaderboardClient {
-  getProfile(): Promise<LeaderboardProfile | null>;
+  /** The caller's profile; the first call puts every signed-in player on the boards. */
+  join(): Promise<LeaderboardProfile>;
   setProfile(displayName: string, hidden: boolean): Promise<ProfileResult>;
-  /** Leave the boards: removes the profile, entries and submissions. The account stays. */
-  leave(): Promise<void>;
   /** `tapeBase64` is the gzip tape blob; `claim` is the snake_case JSON `run_submit` validates. */
   submit(tapeBase64: string, claim: Record<string, unknown>): Promise<SubmitResult>;
   mySubmissions(limit: number): Promise<MySubmission[]>;

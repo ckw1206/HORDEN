@@ -20,7 +20,15 @@ import type { RunMode } from "@/core/content-enums";
 import type { ProfileReadModel, RunDifficulty, RunSetup } from "@/core/contracts";
 
 /** The hub's tabs, in top-bar order (`08` §4.1); `Q`/`E` cycle in this order (UI v2 §6). */
-export const HUB_TABS = ["camp", "collection", "armory", "tree", "statistics", "settings"] as const;
+export const HUB_TABS = [
+  "camp",
+  "collection",
+  "armory",
+  "tree",
+  "statistics",
+  "history",
+  "settings",
+] as const;
 
 /** One hub tab (`08` §3.1 `HubScreen`). */
 export type HubTab = (typeof HUB_TABS)[number];
@@ -37,6 +45,7 @@ export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
   armory: "camp",
   tree: "camp",
   statistics: "camp",
+  history: "camp",
   settings: "camp",
   run: null,
 };

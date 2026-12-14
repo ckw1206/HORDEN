@@ -108,6 +108,7 @@ describe("one-deep rotation — §9.2's one-generation undo", () => {
       profile: "profile_backup",
       settings: "settings_backup",
       characters: "characters_backup",
+      history: "history_backup",
     });
   });
 });

@@ -3567,3 +3567,28 @@
 - **Decision:** the `preview` image sets `BUILD_ID` from its own `VITE_BUILD_ID`, and `backend/verifier/docker-compose.yml` runs that image (`HORDEN_IMAGE`, default `ghcr.io/ckw1206/horden:latest`) with `node backend/verifier/worker.mjs` instead of building the `verifier` target, which is removed. The game and the verifier are one image, so their build ids cannot differ and the release workflow needs no second build. GitHub Actions cannot restart a container on the owner's machines, so updating stays a host step: `docker compose up -d` on each machine, or the same cron line on both (`backend/README.md`).
 - **Cost:** the verifier image also carries the built bundle (a few MB). Between the game's and the verifier's updates, new tapes from the other build come back `stale`; the shared cron schedule keeps that to seconds.
 - **Reversal:** revert the commit and set `BUILD_ID` by hand again.
+
+## D-691: The results screen speaks for a signed-in player, shows the board place and groups the picks
+
+- **Date:** 2026-12-13. **Source:** owner feedback (Kyle) on the results screen (結算) and Statistics (統計). **Amends:** `08` §2.5.5 (C3 shows only while signed out), UI v2 §5.7 (F5 recap) and D-676's pick list.
+- **Decision:** signed in to cloud save, the results screen drops C3 (the rank stays synced, not on this device alone) and keeps "Progress kept"; the Statistics caption reads "Profile · Cloud save" / 「個人檔案 · 雲端存檔」 instead of "Profile · This device". A run the leaderboard took shows one "Your place" row in This run: the board's own "Checking…" while the server replays it, `#N` (the player's place on that run's board, `myRank`) once verified, or the board's word for a refusal. A run that was not submitted (signed out, not rankable) shows no row. The picks are grouped by upgrade in first-pick order (×count, highest level), and D-676's numbered full order sits in a closed `<details>` under them.
+- **Wiring:** `RunLifecycleDeps` gains `signedIn` (read as the run ends, published as `ResultsPersistence.cloud`) and `onRunRecorded` gains an `onRank` callback; the leaderboard controller reports queued, the verdict and then the place. No sim, save or server change.
+- **Reversal:** revert the commit.
+
+## D-692: Every signed-in player is on the leaderboards; heroes are named only by class
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): no "Join leaderboards" option, every player joins automatically, the display name is the only choice and is asked for at first sign-in; drop the old creature names. **Amends:** D-653 (`17` §15.1, §15.6, §15.10 item 4), D-562.
+- **Decision (leaderboards):** `leaderboard_join()` (`backend/migrations/0007_leaderboard_autojoin.sql`) returns the caller's profile and creates it the first time under `Player` plus six hex characters of the user id, with the first rename free of the ten-minute limit. The client calls it after sign-in, shows a one-time name prompt (Save or Later) when the profile was just created, and submits every verified run. Settings keeps only the display name field; the join, hide, auto-submit and leave controls are gone, and `leaderboard_my_profile()` and `leaderboard_leave()` are dropped. Delete my cloud data still removes every leaderboard row.
+- **Decision (names):** `CharacterDef` loses `displayName`, `description`, `nameZhHant` and `descriptionZhHant`. The record id (`emberling`, `aquafin`, `thornback`) stays as an internal key for saves, tapes and board rows; every player-facing label is the class hero (`Maren (Mage)`, `Wren (Archer)`, `Bram (Warrior)`), including the leaderboard hero filter.
+- **Why:** an opt-in board left most players off it, and the old creature names were still shown in the hero filter and kept in content where a later change could pick them up again.
+- **Not built:** a leaderboard page or hub tab; the boards stay under Settings > Progress.
+- **Reversal:** revert the commit and drop `leaderboard_join()`; restore the two dropped functions from their definitions in `0002_leaderboards.sql`.
+
+## D-693: A History tab keeps the player's finished runs and re-opens their results
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): "how about we add a play history page so user can review?", then "Build it after 結算" (after D-691). **Amends:** `08` §2 and §16.1 (seven hub tabs), `12-save.md` §2.8 and §3.2 (two new stores, database version 2), `17-backend-and-services.md` §7 and §9.4 (a fourth synced store).
+- **Decision:** the hub gains a History tab (戰績) between Statistics and Settings (`08` §4.4a). It lists the last 50 finished runs, newest first, with date, hero, mode, difficulty, outcome, time survived, kills and level. A row opens that run's results screen, rebuilt from the stored summary and picks, with Back in place of Retry and Camp.
+- **Storage:** a new `history` record (`12-save.md` §17) kept on the device for everyone and synced to the account when signed in. It is written once per run after the rank write, behind the same gate, and never read by a settle. A diverged history merges by id without a prompt.
+- **Server:** `backend/migrations/0008_run_history.sql` adds `history` to the `saves.store` check and to `save_put`'s whitelist. Until it is applied, a signed-in player's history stays on the device and its upload is refused and retried.
+- **Not built:** the board place on a past run (not stored); deleting a single run; a live refresh of an open History tab when a cloud merge lands.
+- **Reversal:** revert the commit; the two stores stay in an upgraded database, empty and unread.

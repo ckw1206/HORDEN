@@ -171,7 +171,7 @@ Eight standard abilities are authored (init brief §20.1). Three of them are the
 
 ### 3.1 The eight standard abilities
 
-**1. `cinder_bolt` — Emberling starting ability.** *Fire · projectile · interval.*
+**1. `cinder_bolt` — Maren's starting ability.** *Fire · projectile · interval.*
 ```
 trigger: "interval", attackIntervalS: 1.10
 targetStrategy: "nearest", targetFilter: "enemy", range: 16
@@ -184,7 +184,7 @@ upgradeTrack: L2 dmg×1.20 · L3 +Burn chance · L4 projectileCount+1 · L5 dmg�
 ```
 _Note (2026-11-07, decided by coordinator under owner delegation, D-52): `baseDamage` 12 → 28. Measured with `tools/balance-probe.mjs`: at 12 an idle player killed about 0.3 enemies/s and died at about 14 s; at 28 a basic enemy (R-11.2, 20 HP, scaled by R-11.6) dies to one bolt early in the run. `attackIntervalS` is unchanged._
 
-**2. `tide_lance` — Aquafin starting ability.** *Water · projectile · interval.*
+**2. `tide_lance` — Wren's starting ability.** *Water · projectile · interval.*
 ```
 trigger: "interval", attackIntervalS: 1.25
 targetStrategy: "lowest_health", range: 15
@@ -196,7 +196,7 @@ synergyTags: ["multiElement", "sustain"]   // R-10.13 members only; element stay
 upgradeTrack: L2 dmg×1.20 · L3 piercing+1 · L4 Slow chance · L5 dmg×1.35
 ```
 
-**3. `bramble_sweep` — Thornback starting ability.** *Physical · melee · interval.*
+**3. `bramble_sweep` — Bram's starting ability.** *Physical · melee · interval.*
 ```
 trigger: "interval", attackIntervalS: 1.40
 targetStrategy: "directional", aimInherit: true, range: 2.6
@@ -491,17 +491,17 @@ AbilitySlotManager {
 The implementation phase is complete for §7 when **every** row below exists as a validated record and passes its eligibility test.
 
 **Abilities — 8 standard + 3 ultimates (init brief §20.1)**
-- [x] `cinder_bolt` (Emberling starting, Fire projectile)
-- [x] `tide_lance` (Aquafin starting, Water projectile, pierce)
-- [x] `bramble_sweep` (Thornback starting, Physical melee arc)
+- [x] `cinder_bolt` (Maren's starting, Fire projectile)
+- [x] `tide_lance` (Wren's starting, Water projectile, pierce)
+- [x] `bramble_sweep` (Bram's starting, Physical melee arc)
 - [x] `flame_nova` (Fire self-AoE)
 - [x] `frost_shard` (Water homing projectile, Freeze)
 - [x] `voltaic_arc` (Lightning chain, Shock)
 - [x] `stone_eruption` (Earth ground zone)
 - [x] `umbral_darts` (Shadow spread projectiles)
-- [x] `pyre_cataclysm` (Emberling ultimate)
-- [x] ~~`bulwark_tide`~~ (Aquafin ultimate; retired, D-556)
-- [x] `verdant_maw` (Thornback ultimate)
+- [x] `pyre_cataclysm` (Maren's ultimate)
+- [x] ~~`bulwark_tide`~~ (Wren's ultimate; retired, D-556)
+- [x] `verdant_maw` (Bram's ultimate)
 
 **Passives — 5 (init brief §20.1)**
 - [x] `flame_core` (Fire / DoT — burn-on-hit, fire damage%)
@@ -755,7 +755,7 @@ inherited value, one of §9.5's five overrides, or a field the schema defaults.
 | `targetStrategy: "self_centered"` | override | §9.5 `targetStrategy: "self_centered"`; R-5.6 strategy 7. |
 | `range: 5.0` | derived | An aura is self-centered with no target search; `range` is a required field (`11` §5.2) and the only coherent value is the zone's own reach, so it equals `radiusM`. |
 | `trigger`, `attackIntervalS`, `castTimeS`, `charges` | inherited | From `cinder_bolt` (§3.1 #1); §9.5 changes targeting/area/status, not cadence. |
-| `element: "Fire"` | inherited | §3.1 #1; R-6.5/R-6.6. Consistent with §11B.5's Emberling row. |
+| `element: "Fire"` | inherited | §3.1 #1; R-6.5/R-6.6. Consistent with §11B.5's Maren row. |
 | `category: "aoe"` | derived | `aura` is a persistent zone, which is `aoe` in the §2.1 taxonomy. |
 | `synergyTags` | derived | Must contain only R-10.13 members (§10.1). `element:fire` from the element, `dot` from Burn, `area` from the zone. |
 | `rarity: "Legendary"` | inherited | §9.5 `rarity: "Legendary"` (R-10.2). |
@@ -866,18 +866,18 @@ feeder. The table above authors no tag outside `R-10.13`.
 
 ### 10.4.1 Per-creature identity uses mechanic tags, not `element:*`
 
-Identity is expressed with the **mechanic** tags plus Emberling's `element:fire`, partitioned by the
+Identity is expressed with the **mechanic** tags plus Maren's `element:fire`, partitioned by the
 four-rule model in §10.4.2. The other element tags (`DECISIONS.md` D-480) are carried by upgrade
 records (§10.4), not by a creature's `tags` (§11E.4 E5):
 
 | Creature | Identity tags (`R-10.13` members) | Feeder records |
 |---|---|---|
-| **Emberling** | `element:fire`, `dot`, `area` | `cinder_bolt`, `flame_nova`, `flame_core`, `pyre_cataclysm` |
-| **Aquafin** | `multiElement`, `sustain`, `mobility` | `tide_lance`, `frost_shard`, `stone_skin` |
-| **Thornback** | `summon`, `area`, `dot` | `broodroot`, `stone_eruption`, `bramble_sweep`, `verdant_maw` |
+| **Maren** | `element:fire`, `dot`, `area` | `cinder_bolt`, `flame_nova`, `flame_core`, `pyre_cataclysm` |
+| **Wren** | `multiElement`, `sustain`, `mobility` | `tide_lance`, `frost_shard`, `stone_skin` |
+| **Bram** | `summon`, `area`, `dot` | `broodroot`, `stone_eruption`, `bramble_sweep`, `verdant_maw` |
 
 Every tag above is an `R-10.13` member and is carried by a real MVP record, so no creature declares a
-tag that a record cannot match. `element:fire` is retained on Emberling alone, because it is the one
+tag that a record cannot match. `element:fire` is retained on Maren alone, because it is the one
 element tag that exists **and** has a feeder; the other two creatures take no element tag at all,
 which is the honest consequence of a one-element vocabulary rather than a cosmetic rename.
 
@@ -901,15 +901,15 @@ authoring rules make that checkable rather than hopeful:
 | **T-3** | Each creature's primary identity tag is fed by a **creature-bound** record (its ultimate and/or trait), so the tag is reachable even before any pool upgrade is drawn. | §11E.2, §11E.3 |
 | **T-4** | The three sets are **pairwise distinct** on their first two tags. | §11C.1, §11C.3 |
 
-**The T-4 pairing check.** Emberling `{element:fire, dot}`, Aquafin `{multiElement, sustain}`,
-Thornback `{summon, area}` — no two share either leading tag, and no two share a whole tuple. The
+**The T-4 pairing check.** Maren `{element:fire, dot}`, Wren `{multiElement, sustain}`,
+Bram `{summon, area}` — no two share either leading tag, and no two share a whole tuple. The
 separating axes are `element:fire`/`dot` vs `multiElement`/`sustain` vs `summon`/`area`. §11C.3
 carries the mechanical difference proof; §11C.1's axis table is unchanged by this retagging because
 none of its seven axes is a tag.
 
 > **Rejected alternative, recorded (`AGENTS.md` §8).** Dropping `element:fire` from every creature for
 > symmetry was considered and rejected: it would make `cinder_bolt`, `flame_nova` and `flame_core`
-> reachable by Aquafin and Thornback, which **widens every pool and collapses identity** — the exact
+> reachable by Wren and Bram, which **widens every pool and collapses identity** — the exact
 > concern §11A.2 raises about `["any"]` flooding. Keeping the one legal element tag on the one creature
 > that owns the Fire kit is both legal (`R-10.13`) and identity-preserving.
 
@@ -1012,7 +1012,7 @@ at the same time. `04` §10.4 already authors `voltaic_arc` as `multiElement`, `
 `multiElement`+`crit`, and `broodroot` as `summon`, while `11`'s creature example
 (`11` §5.1) authors `emberling` as `["element:fire","dot"]`.
 
-**Why it matters.** A record cannot express *"offered only to Thornback"* distinctly from
+**Why it matters.** A record cannot express *"offered only to Bram"* distinctly from
 *"offered to anyone whose build is a DoT build"*, because the token is the same token. The
 practical consequence is that the three creatures' pools **overlap on every mechanic tag**, and
 there is **no** set of tags that partitions cleanly (§10.4.1). Identity therefore has to be built, not
@@ -1037,8 +1037,8 @@ invent a rule to fix it. Three candidate resolutions, all requiring an owner dec
 **This document's design proceeds on (a)** — because (a) needs no rulebook change, is reversible,
 **and is the minimal option (`AGENTS.md` §8: *"choose the smallest reversible option"*). §11B
 therefore builds each creature's identity from mechanic tags (`§10.4.2`), retaining `element:fire` on
-Emberling alone as the one element tag a creature carries, and gives Aquafin and
-Thornback **no** element tag rather than an invented one. If the owner rules (b) or (c), §11B's
+Maren alone as the one element tag a creature carries, and gives Wren and
+Bram **no** element tag rather than an invented one. If the owner rules (b) or (c), §11B's
 playstyle, axis and evolution tables survive unchanged; only the `tags`/`compatibleTags` tokens
 change. Recorded as an open question, not silently decided.
 
@@ -1059,9 +1059,9 @@ trait + ultimate, `R-5.1`/`R-5.2`/`R-5.15`), its **axis** (§17), and its **pool
 **P4 note (`DECISIONS.md` D-461, D-469; built in branch B2).** From branch B2 each creature's starting
 ability, ultimate and reachable pool are its class's (§15, R-21.1). The starting abilities,
 ultimates and exclusions below describe the build before that: `frost_shard` joins the Mage pool,
-so Emberling reaches it, and `verdant_maw` is retired (and `bulwark_tide` was removed, D-556).
+so Maren reaches it, and `verdant_maw` is retired (and `bulwark_tide` was removed, D-556).
 
-| | **Emberling** (`emberling`) | **Aquafin** (`aquafin`) | **Thornback** (`thornback`) |
+| | **Maren** (`emberling`) | **Wren** (`aquafin`) | **Bram** (`thornback`) |
 |---|---|---|---|
 | **Theme / element** | Fire (`R-6.5` Fire) — cinder and spread | Water (`R-6.5` Water) — depth and rebound | Earth (`R-6.5` Earth) — rooted bulk |
 | **Identity tags** (P-1, T-1/T-2) | `element:fire`, `dot`, `area` | `multiElement`, `sustain`, `mobility` | `summon`, `area`, `dot` |
@@ -1076,7 +1076,7 @@ so Emberling reaches it, and `verdant_maw` is retired (and `bulwark_tide` was re
 fallback pair are common to all three and are **not** part of any identity. The exclusions above
 govern the *distinctive* records only.
 
-### 11B.2 Emberling — spread-and-burn
+### 11B.2 Maren — spread-and-burn
 
 **Playstyle, one sentence.** The player throws volume, not weight: several low-damage burning
 projectiles into the densest part of the screen, and lets stacked Burn instances — not any single
@@ -1086,17 +1086,17 @@ hit — do the killing, so positioning is about *clumping enemies* rather than a
   this is the record the owner's design already fixed.
 - **Passive trait** — `ember_attunement` (`11` §5.1's example names it; no record exists). Authored in §11B.6.
 - **Ultimate** — `pyre_cataclysm` (§3.2: three spaced Fire waves, each applies Burn).
-- **Why it is different.** Emberling is the **only** creature whose pool contains both a
+- **Why it is different.** Maren is the **only** creature whose pool contains both a
   `projectileCount`-scaling line and an `area` line, so it is the only one that can reach the
   §11 archetype 7 (*Area damage*) and archetype 8 (*DoT*) *at the same time*. Its damage is
   **low-variance and wide**: many instances means many crit rolls and many status rolls, so it
   averages out rather than spiking.
 
-**Emberling's pool (non-`["any"]` records it may draw).** `up_new_flame_nova`, `up_new_umbral_darts`
+**Maren's pool (non-`["any"]` records it may draw).** `up_new_flame_nova`, `up_new_umbral_darts`
 (via `multiElement`? **no** — excluded, §11B.1), `up_flame_core`, `up_evo_inferno_maelstrom`.
 Precisely:
 
-| Record | `compatibleTags` | Why Emberling has it |
+| Record | `compatibleTags` | Why Maren has it |
 |---|---|---|
 | `flame_nova` (NewAbility) | `element:fire`, `area` | the area line |
 | `flame_core` (Passive) | `element:fire`, `dot` | the Burn seed |
@@ -1106,87 +1106,87 @@ Precisely:
 | `up_evo_inferno_maelstrom` (Special) | `element:fire` | §9.5 |
 | `up_evo_cinderstorm` (Special, new §11B.5) | `element:fire`, `area` | second evolution |
 
-**What Emberling never sees, and why that is the identity:** `stone_skin` (`sustain`), `broodroot`
+**What Maren never sees, and why that is the identity:** `stone_skin` (`sustain`), `broodroot`
 (`summon`), `swift_stride` (`mobility`), `tide_lance`/`frost_shard` (`multiElement`), and
 `umbral_darts`/`keen_edge` (`crit`) — it has **no crit line and no defensive line**, so it dies to
 the same pressure it applies. That asymmetry (highest theoretical clear, lowest margin for error)
 is the axis, not a flavour.
 
-### 11B.3 Aquafin — attrition and rebound
+### 11B.3 Wren — attrition and rebound
 
 **Playstyle, one sentence.** The player is never the biggest number on the field: every hit slows,
 every resource comes back, and the run is won by *never leaving* — sustained damage plus a
 defensive floor that turns a long fight into a won fight.
 
 - **Starting ability** — `tide_lance` (§3.1 #2: Water projectile, `piercing: 2`, Slow). **Its
-  tags.** §3.1 #2 and §10.4 author `synergyTags: ["multiElement","sustain"]`, which feeds Aquafin's
+  tags.** §3.1 #2 and §10.4 author `synergyTags: ["multiElement","sustain"]`, which feeds Wren's
   declared identity tag (creature identity is mechanic-tagged, §10.4.1). `synergyTags` is
   weighting-only (`R-10.13`), so this alters no eligibility.
 - **Passive trait** — `tide_attunement` (§11B.6, new).
 - **Ultimate** — none: `bulwark_tide` was removed (D-556).
-- **Why it is different.** Aquafin is the **only** creature whose pool contains a `sustain` line
+- **Why it is different.** Wren is the **only** creature whose pool contains a `sustain` line
   *and* a pierce line, so it is the only one that reaches §11 archetype 5 (*Defensive sustain*) and
   archetype 2 (*Multi-element*) together. Its damage is **steady and penetrative** — it wins by
   lining enemies up, not by clearing them.
 
-| Record | `compatibleTags` | Why Aquafin has it |
+| Record | `compatibleTags` | Why Wren has it |
 |---|---|---|
 | `frost_shard` (NewAbility) | `multiElement`, `sustain` | the control/Freeze line |
 | `stone_skin` (Passive) | `sustain` | the defensive floor |
-| `swift_stride` (Passive) | `mobility` | the escape/reposition line — Aquafin's identity tag, see below |
+| `swift_stride` (Passive) | `mobility` | the escape/reposition line — Wren's identity tag, see below |
 | `up_aqua_current` (NewAbility, new §11B.6) | `multiElement`, `sustain` | the pierce/line line |
 | `up_tide_attunement` (Passive trait) | `multiElement`, `sustain` | creature-bound |
 | `up_evo_deep_current` (Special, new §11B.5) | `multiElement` | evolution |
 
-> **Why `swift_stride` is in Aquafin's pool and not Emberling's.** Aquafin's third identity tag is
+> **Why `swift_stride` is in Wren's pool and not Maren's.** Wren's third identity tag is
 > `mobility`, which needs a feeder (§10.4.2 **T-2**). `swift_stride` is the MVP record carrying
 > `mobility`, and — unlike `element:water` — it **exists**, so it is what makes the tag non-inert.
-> The cost is stated honestly: `mobility` is the least load-bearing of Aquafin's three tags, and
+> The cost is stated honestly: `mobility` is the least load-bearing of Wren's three tags, and
 > `swift_stride` is a *generic* MVP record rather than a creature-bound one, so this is the weakest
 > link in the identity partition and the first thing to revisit if `01` rules (b) in §11A.4.
-> Thornback still never sees it (§11B.4), which is what keeps the Aquafin/Thornback pair distinct.
+> Bram still never sees it (§11B.4), which is what keeps Wren/Bram pair distinct.
 
-**What Aquafin never sees, and why that is the identity:** no `summon` (`broodroot`), no `crit`
+**What Wren never sees, and why that is the identity:** no `summon` (`broodroot`), no `crit`
 (`keen_edge`, `umbral_darts`), no `area` (`flame_nova`, `stone_eruption`) and no `element:fire`
 (`cinder_bolt`, `flame_core`). It has **no burst line and no screen-clear line** — it cannot delete a
 pack, so it must survive one.
 
-### 11B.4 Thornback — the anchored force
+### 11B.4 Bram — the anchored force
 
 **Playstyle, one sentence.** The player does not out-fight anything: they plant a standing ally,
 hold ground, and let the fight come to them — damage arrives from the summon and the ground, and
 the player's own swing is a deterrent rather than a kill.
 
 - **Starting ability** — `bramble_sweep` (§3.1 #3: Physical melee arc, knockback, stun).
-  **Identity tag.** Creature identity is mechanic-tagged (§10.4.1), so Thornback's identity tag is `summon`, fed by `broodroot` and by the two creature-bound
+  **Identity tag.** Creature identity is mechanic-tagged (§10.4.1), so Bram's identity tag is `summon`, fed by `broodroot` and by the two creature-bound
   records in §11B.6 — legal vocabulary, real feeders, and no dependence on a rulebook change.
   `bramble_sweep` keeps `synergyTags: ["area","sustain"]` and its **damage element Physical**
   (`R-6.6`, unchanged); the `synergyTags`/`element` split is what §10.1 already permits — the tag is a
   build-archetype label, the element is the damage type.
 - **Passive trait** — `root_attunement` (§11B.6, new).
 - **Ultimate** — `verdant_maw` (§3.2: summons a taunting, cleaving guardian).
-- **Why it is different.** Thornback is the **only** creature whose pool contains a `summon` line,
+- **Why it is different.** Bram is the **only** creature whose pool contains a `summon` line,
   so it is the only one that reaches §11 archetype 4 (*Summoner*). Its damage is **delayed and
   positional** and is capped by `R-5.16` — the player is a director, and the cap is the balance.
 
-| Record | `compatibleTags` | Why Thornback has it |
+| Record | `compatibleTags` | Why Bram has it |
 |---|---|---|
 | `broodroot` (Passive) | `summon` | the summon line — the identity key |
 | `stone_skin` (Passive) | `sustain` | the anchor floor |
-| `stone_eruption` (NewAbility) | `area`, `dot` | the ground-denial line — Thornback's `area` tag |
+| `stone_eruption` (NewAbility) | `area`, `dot` | the ground-denial line — Bram's `area` tag |
 | `verdant_maw` (Ultimate) | `summon` | creature-bound |
 | `up_thorn_quagmire` (NewAbility, new §11B.6) | `area`, `summon` | the ground-denial line |
 | `up_root_attunement` (Passive trait) | `summon` | creature-bound |
 | `up_evo_rootnetwork` (Special, new §11B.5) | `summon` | evolution |
 
-> **Two consequences of Thornback carrying no element tag.** (i) `stone_eruption`
-> joins Thornback's pool, because its `compatibleTags` is `area`, `dot` — both of which are now
-> Thornback identity tags. That is *correct* on the merits (an Earth-damage ground zone belongs to the
+> **Two consequences of Bram carrying no element tag.** (i) `stone_eruption`
+> joins Bram's pool, because its `compatibleTags` is `area`, `dot` — both of which are now
+> Bram identity tags. That is *correct* on the merits (an Earth-damage ground zone belongs to the
 > anchored-force creature) but it is a **real pool widening**, and it is why §11B.1 no longer lists
-> `stone_eruption` among Thornback's exclusions. (ii) The three new §11B.6 records carry fewer tags
+> `stone_eruption` among Bram's exclusions. (ii) The three new §11B.6 records carry fewer tags
 > than before, so §11D's `≥` counts are measured there.
 
-**What Thornback never sees, and why that is the identity:** no `mobility` (`swift_stride`), no
+**What Bram never sees, and why that is the identity:** no `mobility` (`swift_stride`), no
 `crit` (`keen_edge`, `umbral_darts`), no `multiElement`-keyed records, and no Water or Lightning. It
 has **no escape line and no ranged burst line** — it wins by never having to run. `bramble_sweep`'s
 melee range and knockback are that same thesis at ability level.
@@ -1203,15 +1203,15 @@ without any creature-specific system branch.
 
 | Creature | Recipe id | `ingredients` (`abilityDefId @ minLevel`) | `requiredPassives` | Behavioural override (satisfies `R-10.12` "not simply damage") |
 |---|---|---|---|---|
-| Emberling | `evo_inferno_maelstrom` *(exists, §9.5)* | `cinder_bolt @ 5` | `flame_core` | `projectile → aura`, `self_centered`, Burn 1.0 |
-| Emberling | `evo_cinderstorm` | `up_ember_spread→ember_spread @ 5` | `up_ember_attunement` | `projectile → ground_zone`, `areaDurationS > 0`, Burn |
-| Aquafin | `evo_deep_current` | `tide_lance @ 5` | `up_tide_attunement` | `projectile → aura`, Slow magnitude up + Freeze, `piercing → 0`, `self_centered` |
-| Thornback | `evo_rootnetwork` | `bramble_sweep @ 5` | `up_root_attunement` | `melee_arc → ground_zone`, `summon` rider, Earth element |
+| Maren | `evo_inferno_maelstrom` *(exists, §9.5)* | `cinder_bolt @ 5` | `flame_core` | `projectile → aura`, `self_centered`, Burn 1.0 |
+| Maren | `evo_cinderstorm` | `up_ember_spread→ember_spread @ 5` | `up_ember_attunement` | `projectile → ground_zone`, `areaDurationS > 0`, Burn |
+| Wren | `evo_deep_current` | `tide_lance @ 5` | `up_tide_attunement` | `projectile → aura`, Slow magnitude up + Freeze, `piercing → 0`, `self_centered` |
+| Bram | `evo_rootnetwork` | `bramble_sweep @ 5` | `up_root_attunement` | `melee_arc → ground_zone`, `summon` rider, Earth element |
 
 **Four recipes ship** (§9.5 and §9.7): `evo_inferno_maelstrom`, `evo_deep_current`, `evo_root_network`
 and `evo_umbral_tempest`, gated by existing passives. **The per-creature gate in this table is not
 built:** the attunement passives and `evo_cinderstorm` do not exist, and §9.7's `evo_deep_current` and
-`evo_root_network` replace this table's Aquafin and Thornback rows without the summon rider or Freeze. Each satisfies `R-10.12`'s shape (ingredients with
+`evo_root_network` replace this table's Wren and Bram rows without the summon rider or Freeze. Each satisfies `R-10.12`'s shape (ingredients with
 `minLevel`, a required passive, non-empty behaviour `overrides`), and each changes `deliveryKind`,
 so none is a
 numbers-only evolution — the `11` §5.5 validator rule (*"`changedDimensions` empty (a magnitude-only
@@ -1224,9 +1224,9 @@ and radius values are authored in content within the `R-10.8`/`R-15.8` caps.
 
 | id | kind | `element` (damage, `R-6.5`) | `synergyTags` | `compatibleTags` | Design intent |
 |---|---|---|---|---|---|
-| `up_ember_attunement` | `Passive` (trait) | Fire | `element:fire`, `dot` | `element:fire`, `dot` | Emberling's slot −1 trait: Fire damage% + Burn-on-hit seed (`11` §5.1's example comment, authored as a record) |
-| `up_tide_attunement` | `Passive` (trait) | Water | `multiElement`, `sustain` | `multiElement`, `sustain` | Aquafin's trait: DR or regen floor + Slow magnitude on hit |
-| `up_root_attunement` | `Passive` (trait) | Earth | `summon` | `summon` | Thornback's trait: summon lifetime/damage% + player max-HP |
+| `up_ember_attunement` | `Passive` (trait) | Fire | `element:fire`, `dot` | `element:fire`, `dot` | Maren's slot −1 trait: Fire damage% + Burn-on-hit seed (`11` §5.1's example comment, authored as a record) |
+| `up_tide_attunement` | `Passive` (trait) | Water | `multiElement`, `sustain` | `multiElement`, `sustain` | Wren's trait: DR or regen floor + Slow magnitude on hit |
+| `up_root_attunement` | `Passive` (trait) | Earth | `summon` | `summon` | Bram's trait: summon lifetime/damage% + player max-HP |
 | `ember_spread` | `AbilityDef` | Fire | `element:fire`, `area`, `dot` | — (granted via `up_ember_spread`) | multi-instance burning projectile line; `projectileCount > 1` |
 | `aqua_current` | `AbilityDef` | Water | `multiElement`, `sustain` | — | piercing line shot; high `piercing`, Slow |
 | `thorn_quagmire` | `AbilityDef` | Earth | `area`, `summon` | — | ground-denial zone at the melee anchor |
@@ -1239,7 +1239,7 @@ derive a `synergyTags` entry from the `element` column.
 **Two corrections to `04`'s own §10.4 table** (internal consistency, not a rulebook change):
 
 1. `tide_lance` and `frost_shard` carry `synergyTags: ["multiElement","sustain"]` (§3.1 #2, §3.1 #5,
-   §10.4), not an `element:water` tag, so Aquafin's starter feeds its declared identity tag (§10.4.1).
+   §10.4), not an `element:water` tag, so Wren's starter feeds its declared identity tag (§10.4.1).
 2. `sustain` is not a mechanic either ability has (`R-10.13`'s `sustain` is the defensive-sustain
    archetype, §11 #5). It is **kept**, deliberately: `R-10.13` makes `synergyTags` non-gating and
    weighting-only, so it changes no eligibility, and a Slow-on-hit ability plausibly seeds the
@@ -1257,39 +1257,39 @@ answer to the first is *no* **or** their axis tuples coincide.
 
 | Creature | Range band | Damage shape | Time-to-kill | Primary resource pressure | Defensive mode | Positional demand |
 |---|---|---|---|---|---|---|
-| **Emberling** | ranged (16 m, §3.1 #1) | **wide burst** — many low-value instances | **fast clear, thin margin** | none (no cost line) | **none** — must not be hit | clump enemies; stay moving |
-| **Aquafin** | ranged (15 m, §3.1 #2) | **narrow steady** — few penetrative instances | **slow, unlosable** | **cooldown/uptime** (pierce lines + sustained zone) | **highest** — `sustain` + Slow floor | line enemies up; hold the line |
-| **Thornback** | **melee** (2.6 m, §3.1 #3) | **deferred/positional** — summon + ground | **slowest, safest** | **`SUMMON_MAX_ACTIVE` (R-5.16) is the binding cap** | **high** — bulwark body + taunt | place the ally; hold ground |
+| **Maren** | ranged (16 m, §3.1 #1) | **wide burst** — many low-value instances | **fast clear, thin margin** | none (no cost line) | **none** — must not be hit | clump enemies; stay moving |
+| **Wren** | ranged (15 m, §3.1 #2) | **narrow steady** — few penetrative instances | **slow, unlosable** | **cooldown/uptime** (pierce lines + sustained zone) | **highest** — `sustain` + Slow floor | line enemies up; hold the line |
+| **Bram** | **melee** (2.6 m, §3.1 #3) | **deferred/positional** — summon + ground | **slowest, safest** | **`SUMMON_MAX_ACTIVE` (R-5.16) is the binding cap** | **high** — bulwark body + taunt | place the ally; hold ground |
 
-**No two rows share an axis tuple.** Emberling vs Aquafin differ on *damage shape* and *defensive
-mode* while both being ranged; Aquafin vs Thornback differ on *range band* and *resource pressure*;
-Emberling vs Thornback differ on *range band*, *damage shape* and *positional demand*. The only
-axis any two share is Aquafin/Thornback both being defensively strong — and they get there by
+**No two rows share an axis tuple.** Maren vs Wren differ on *damage shape* and *defensive
+mode* while both being ranged; Wren vs Bram differ on *range band* and *resource pressure*;
+Maren vs Bram differ on *range band*, *damage shape* and *positional demand*. The only
+axis any two share is Wren/Bram both being defensively strong — and they get there by
 different mechanics (`sustain`/Slow vs summon taunt), which is a distinction *within* an axis, not
 a shared tuple.
 
 ### 11C.2 Per-pair noticeability
 
-**Emberling ↔ Aquafin.** A player notices **on the first screen**. Emberling's pool offers
-`flame_nova` and its Burn multi-instance line and never offers `stone_skin`; Aquafin's offers
-`frost_shard` and `stone_skin` and never offers `flame_nova`. Swapping them hands Emberling a
-defensive floor it has no way to use (its kit has no mitigation synergy) and hands Aquafin a
-screen-clear tool that trivialises the attrition fantasy. The **mechanical** tell is that Emberling's
-clear rate rises with enemy *density* while Aquafin's rises with enemy *lining up* — different
+**Maren ↔ Wren.** A player notices **on the first screen**. Maren's pool offers
+`flame_nova` and its Burn multi-instance line and never offers `stone_skin`; Wren's offers
+`frost_shard` and `stone_skin` and never offers `flame_nova`. Swapping them hands Maren a
+defensive floor it has no way to use (its kit has no mitigation synergy) and hands Wren a
+screen-clear tool that trivialises the attrition fantasy. The **mechanical** tell is that Maren's
+clear rate rises with enemy *density* while Wren's rises with enemy *lining up* — different
 positioning verb, different felt loop. **Not cosmetic.**
 
-**Emberling ↔ Thornback.** A player notices **immediately and physically**: Thornback's starter is a
-2.6 m melee arc (`§3.1` #3, `range: 2.6`) and Emberling's is a 16 m projectile (`§3.1` #1). Swapping
+**Maren ↔ Bram.** A player notices **immediately and physically**: Bram's starter is a
+2.6 m melee arc (`§3.1` #3, `range: 2.6`) and Maren's is a 16 m projectile (`§3.1` #1). Swapping
 pools would put a summoner's kit on a character whose basic attack cannot reach anything the summon
 is fighting — `R-5.16`'s cap and the summon's positional AI assume the player is *in* the fight.
-Conversely Thornback with Emberling's pool is a melee character with no defensive line, which is not
+Conversely Bram with Maren's pool is a melee character with no defensive line, which is not
 a build but a death. **Not cosmetic.**
 
-**Aquafin ↔ Thornback.** A player notices **within one wave**. Both are defensive, but one defends by
+**Wren ↔ Bram.** A player notices **within one wave**. Both are defensive, but one defends by
 *not dying* (`stone_skin`, Slow, shield ultimate) and the other by *not being reached* (`verdant_maw`'s
 taunt pulls nearby enemies onto the guardian, which holds ground; enemies in reach still attack
-the player, `DECISIONS.md` D-453). Swapping pools gives Aquafin no summon line at all — `broodroot` is
-`compatibleTags: ["summon"]` and Aquafin's tags contain no `summon` — and gives Thornback a Freeze/Slow
+the player, `DECISIONS.md` D-453). Swapping pools gives Wren no summon line at all — `broodroot` is
+`compatibleTags: ["summon"]` and Wren's tags contain no `summon` — and gives Bram a Freeze/Slow
 line it cannot exploit from 2.6 m of melee range. The felt difference is *"I out-sustain it"* vs
 *"my ally out-sustains it for me"*. **Not cosmetic.**
 
@@ -1306,17 +1306,17 @@ construction. What had to be re-checked is the *tag* partition, which is what P-
 
 | Creature | Identity tags (§10.4.2) | Distinct? | Creature-bound feeder for the primary tag (T-3) | Pairwise distinct on leading two tags? |
 |---|---|---|---|---|
-| **Emberling** | `element:fire`, `dot`, `area` | yes | `pyre_cataclysm` (`element:fire`), `up_ember_attunement` | vs Aquafin ✅ / vs Thornback ✅ |
-| **Aquafin** | `multiElement`, `sustain`, `mobility` | yes | `up_tide_attunement` | vs Emberling ✅ / vs Thornback ✅ |
-| **Thornback** | `summon`, `area`, `dot` | yes | `verdant_maw` (`summon`), `up_root_attunement` | vs Emberling ✅ / vs Aquafin ✅ |
+| **Maren** | `element:fire`, `dot`, `area` | yes | `pyre_cataclysm` (`element:fire`), `up_ember_attunement` | vs Wren ✅ / vs Bram ✅ |
+| **Wren** | `multiElement`, `sustain`, `mobility` | yes | `up_tide_attunement` | vs Maren ✅ / vs Bram ✅ |
+| **Bram** | `summon`, `area`, `dot` | yes | `verdant_maw` (`summon`), `up_root_attunement` | vs Maren ✅ / vs Wren ✅ |
 
 **Three distinct identities survive (a).** The evidence, in three parts:
 
 1. **No two sets are equal**, and no two share a leading pair — `{element:fire, dot}` vs
    `{multiElement, sustain}` vs `{summon, area}`. Under `R-10.6`'s intersection test this means each
    creature's distinctive pool differs from both others'.
-2. **Partial overlap is retained, not eliminated.** Emberling and Thornback share `dot` + `area`;
-   Aquafin and Thornback share `sustain`. This overlap is *legal* and *intended* — `R-10.6` reads
+2. **Partial overlap is retained, not eliminated.** Maren and Bram share `dot` + `area`;
+   Wren and Bram share `sustain`. This overlap is *legal* and *intended* — `R-10.6` reads
    intersection, not equality, so a shared tag means a shared offer line, not a shared identity. Eliminating it entirely would require
    the very vocabulary split §11A.4 escalation (c) asks `01` to consider.
 3. **The exclusivity that matters is the creature-bound one.** Each creature's *primary* tag
@@ -1327,12 +1327,12 @@ construction. What had to be re-checked is the *tag* partition, which is what P-
 
 **What (a) costs, stated honestly.** Two things, neither fatal:
 
-- **`element:*` is not an identity axis.** Only Emberling has one. A player cannot say "the Water
+- **`element:*` is not an identity axis.** Only Maren has one. A player cannot say "the Water
   character" and have it mean a tag — they say "the sustain/pierce character". The theme is still in
   the fiction (`R-6.5` damage) and in the design (§11B.1's Theme row), just not in the tag set.
-- **Aquafin's `mobility` tag is the weak link.** Its feeder is `swift_stride`, a generic MVP record
+- **Wren's `mobility` tag is the weak link.** Its feeder is `swift_stride`, a generic MVP record
   rather than a creature-bound one, so that third tag is the least distinctive of the nine. It does
-  not break the partition — `mobility` still separates Aquafin from both others — but it is the first
+  not break the partition — `mobility` still separates Wren from both others — but it is the first
   element to revisit if `01` rules (b) in §11A.4.
 
 **Conclusion: (a) is sufficient, so (b) is not taken.** Per the dispatch, (b) is used only if (a)
@@ -1352,9 +1352,9 @@ before any level-up).
 
 | Creature | Identity-tagged records (from §11B) | `["any"]` tier (P-3) | **Total eligible at run start** | Fallback slots per screen | Verdict |
 |---|---|---|---|---|---|
-| **Emberling** | 7 (§11B.2 table) | 5 attribute + 8 `AbilityUpgrade` + 2 fallback | **≥ 20** | **0** | ✅ no domination |
-| **Aquafin** | 7 (§11B.3 table) | same | **≥ 20** | **0** | ✅ no domination |
-| **Thornback** | 7 (§11B.4 table) | same | **≥ 20** | **0** | ✅ no domination |
+| **Maren** | 7 (§11B.2 table) | 5 attribute + 8 `AbilityUpgrade` + 2 fallback | **≥ 20** | **0** | ✅ no domination |
+| **Wren** | 7 (§11B.3 table) | same | **≥ 20** | **0** | ✅ no domination |
+| **Bram** | 7 (§11B.4 table) | same | **≥ 20** | **0** | ✅ no domination |
 
 **Why the `["any"]` tier may be counted, by citation.** `R-10.6` makes an upgrade eligible
 when its `compatibleTags` *"intersects the creature's tags **or is `["any"]`**"* — the disjunction is
@@ -1373,11 +1373,11 @@ only widen the pool.
 
 **The one creature that would have failed.** Under the naive reading
 checked in §11A — a creature whose `tags` are copied from its starter's `synergyTags`, with **no**
-`["any"]` tier authored — **Aquafin's non-`any` eligible pool is 2** (`frost_shard`, `stone_skin`),
+`["any"]` tier authored — **Wren's non-`any` eligible pool is 2** (`frost_shard`, `stone_skin`),
 which is **below `CHOICE_COUNT = 3`**, so `R-9.11` would fill **1 of 3 slots on every single level-up
 screen (33%)**. That is exactly the invisible-identity failure the instruction asks to check for, and
 it is why P-3 (every creature keeps the `["any"]` tier) and the §11E.1 hand-off are **required**, not
-optional. Emberling's would have been 4 and Thornback's 4.
+optional. Maren's would have been 4 and Bram's 4.
 
 **A pool-size check alone cannot detect an inert tag**: §10.4.2's **T-2** (every creature tag is carried by ≥ 1 MVP record) is the check that can.
 
@@ -1422,7 +1422,7 @@ fields `04` owns are given here. `baseMaxHealth`, `baseMoveSpeedMult` and `statM
 | `unlockRequirementId` | `unlock_emberling` | `unlock_aquafin` | `unlock_thornback` |
 | `modelId` | `creature_emberling` | `creature_aquafin` | `creature_thornback` |
 
-> **Note for `11`:** `11` §5.1's example currently sets `passiveTraitId: "ember_attunement"` on the Emberling
+> **Note for `11`:** `11` §5.1's example currently sets `passiveTraitId: "ember_attunement"` on Maren
 > example, but **no `UpgradeDef` of category `Passive` with that id exists in any document**
 > (`grep -rn "ember_attunement" docs/design/` → `11` §5.1's example only). `11` §5.1 requires
 > *"`passiveTraitId` → an `UpgradeDef` of category `Passive`"*, so the existing example **does not
@@ -1463,10 +1463,10 @@ sharper form of the same gap.
 
 **E2 — no `01`-owned number exists for the three creatures' base stats.** `R-15.8` fixes
 the *shape* and the cap (`CREATURE_STAT_MULT_MAX`) but the per-creature values are content.
-`11` §5.1 authors Emberling's as *example* values (`baseMaxHealth: 100`,
+`11` §5.1 authors Maren's as *example* values (`baseMaxHealth: 100`,
 `baseMoveSpeedMult: 1.05`). §11B deliberately **inlines no number** for `aquafin`/`thornback`.
-**Requested of `01`:** confirm whether `11`'s Emberling values are normative or illustrative, and
-whether Aquafin/Thornback base stats are `01`'s numbers or free content within `R-15.8`'s cap.
+**Requested of `01`:** confirm whether `11`'s Maren values are normative or illustrative, and
+whether Wren/Bram base stats are `01`'s numbers or free content within `R-15.8`'s cap.
 
 **E3 — `passiveTraitId` has no definition site for any creature.** `11` §5.1 requires
 *"`passiveTraitId` → an `UpgradeDef` of category `Passive`"*; `11` §5.1's example names `ember_attunement`;

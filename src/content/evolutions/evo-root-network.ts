@@ -1,5 +1,5 @@
 /**
- * `evo_root_network` — Thornback's evolution path (`04` §9.7, §11B.5,
+ * `evo_root_network` — the Earth melee evolution path (`04` §9.7, §11B.5,
  * `R-10.12`): `bramble_sweep` at level 5 plus `broodroot` evolves into the
  * `root_network` ground zone. The melee arc becomes a lingering Earth zone that
  * poisons, so delivery, targeting, area, status and element all change.

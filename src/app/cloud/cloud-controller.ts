@@ -21,6 +21,7 @@ import type { ChatController } from "../chat";
 import type { SocialController } from "../social";
 import type { LeaderboardController } from "./leaderboard-controller";
 import type { RecordedRun } from "../run/run-lifecycle";
+import type { ResultsRank } from "@/ui/overlays";
 import {
   CLOUD_IDLE_STATE,
   type CloudChoice,
@@ -61,7 +62,7 @@ export interface CloudControllerDeps {
 
 export interface CloudController extends CloudPort {
   /** Hand a finished, recorded run to the leaderboard (`17` §15.5); a no-op without one. */
-  offerRun(run: RecordedRun): void;
+  offerRun(run: RecordedRun, onRank?: (rank: ResultsRank) => void): void;
   /** Restore any session and reconcile once. Never rejects. */
   start(): Promise<void>;
   dispose(): void;
@@ -226,7 +227,7 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
     ...(deps.coop === undefined ? {} : { coop: deps.coop }),
     ...(deps.social === undefined ? {} : { social: deps.social }),
     ...(deps.chat === undefined ? {} : { chat: deps.chat }),
-    offerRun: (run) => deps.leaderboard?.offerRun(run),
+    offerRun: (run, onRank) => deps.leaderboard?.offerRun(run, onRank),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);

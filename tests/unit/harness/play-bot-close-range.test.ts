@@ -116,7 +116,7 @@ const MAX_STEP_M = PLAYER_MAX_SPEED_MPS / TICKS_PER_SECOND;
  * this window fails here, such as the close-range branch resolving on for a ranged run or a
  * change to the yaw-0 move encoding. Ranged paths the window does not reach pass: among them
  * the retreat threshold, the dash when swarmed and the wall pull. The wider guard is
- * `tests/determinism/xplat-survival-bot.test.ts`: its Emberling Survival runs reach those paths
+ * `tests/determinism/xplat-survival-bot.test.ts`: its Maren Survival runs reach those paths
  * and move on many changes to them, though not on every one.
  */
 const RANGED_FRAMES_SHA256: Readonly<Record<string, string>> = {

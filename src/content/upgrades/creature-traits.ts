@@ -24,7 +24,7 @@ const common = {
   fallback: false,
 } as const;
 
-/** Emberling's trait: every hit may set the target burning. */
+/** The Mage hero's (Maren's) trait: every hit may set the target burning. */
 export const emberAttunement: UpgradeDef = {
   ...common,
   id: "ember_attunement" as UpgradeDef["id"],
@@ -42,7 +42,7 @@ export const emberAttunement: UpgradeDef = {
   ],
 };
 
-/** Aquafin's trait: every hit may slow the target, and a little health returns over time. */
+/** The Archer hero's (Wren's) trait: every hit may slow the target, and a little health returns over time. */
 export const tideAttunement: UpgradeDef = {
   ...common,
   id: "tide_attunement" as UpgradeDef["id"],
@@ -62,7 +62,7 @@ export const tideAttunement: UpgradeDef = {
   ],
 };
 
-/** Thornback's trait: rooted bulk, a little less damage taken and a little health back. */
+/** The Warrior hero's (Bram's) trait: rooted bulk, a little less damage taken and a little health back. */
 export const rootAttunement: UpgradeDef = {
   ...common,
   id: "root_attunement" as UpgradeDef["id"],

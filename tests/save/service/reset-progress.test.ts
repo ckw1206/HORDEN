@@ -24,6 +24,7 @@ import {
   plant,
   quietService,
 } from "./env";
+import { historyEntry } from "../history-entry";
 
 const CHAR = "thornback";
 
@@ -46,6 +47,8 @@ async function seededWithProgress() {
     runsCompleted: 2,
     tier: 1,
   });
+  await service.appendRunHistory(historyEntry(1000));
+  await service.appendRunHistory(historyEntry(2000)); // rotates the first history into history_backup
   await quarantineAdd("not a profile", "envelope_decode_failed");
   await service.saveSettings({ ...defaultSettings(), locale: "zh-Hant-TW", masterVolume: 0.3 });
   await service.flushSettings();
@@ -60,6 +63,8 @@ async function progressStores() {
     profileBackup: await readRecord("profile_backup", SAVE_LOCAL_KEY),
     character: await readRecord("characters", CHAR),
     characterBackup: await readRecord("characters_backup", CHAR),
+    history: await readRecord("history", SAVE_LOCAL_KEY),
+    historyBackup: await readRecord("history_backup", SAVE_LOCAL_KEY),
     quarantine: await quarantineCount(),
   };
 }
@@ -84,6 +89,8 @@ describe("resetProgress (R-15.14)", () => {
     expect(before.profileBackup).toBeDefined();
     expect(before.character).toBeDefined();
     expect(before.characterBackup).toBeDefined();
+    expect(before.history).toBeDefined();
+    expect(before.historyBackup).toBeDefined();
     expect(before.quarantine).toBe(1);
     expect(service.peekProfile()).not.toStrictEqual(defaultProfile());
 
@@ -96,6 +103,8 @@ describe("resetProgress (R-15.14)", () => {
       profileBackup: undefined,
       character: undefined,
       characterBackup: undefined,
+      history: undefined,
+      historyBackup: undefined,
       quarantine: 0,
     });
     expect(service.peekProfile()).toStrictEqual(defaultProfile());

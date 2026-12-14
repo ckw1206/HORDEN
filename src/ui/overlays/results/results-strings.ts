@@ -40,6 +40,9 @@ export const RESULTS_CATALOG = defineCatalog(
     recapHeading: "Unlocked · Recap",
     recapOnlyHeading: "Recap",
     picksHeading: "Picks in order",
+    /** The picks grouped by upgrade, over the folded full order. */
+    buildHeading: "Picks",
+    pickTimes: "×{count}",
     pickLevel: "Lv {level}",
     picksCount: "{count} picks",
     noPicks: "No picks this run",
@@ -118,6 +121,8 @@ export const RESULTS_CATALOG = defineCatalog(
     recapHeading: "解鎖 · 回顧",
     recapOnlyHeading: "回顧",
     picksHeading: "選取順序",
+    buildHeading: "選取",
+    pickTimes: "×{count}",
     pickLevel: "等級 {level}",
     picksCount: "共 {count} 項",
     noPicks: "本次冒險沒有選取",

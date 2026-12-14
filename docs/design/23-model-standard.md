@@ -276,7 +276,7 @@ reads the committed files and runs the validator as a boss.
   (`ui/hub/character-preview`): the same `.glb`, idling, turning slowly. The UI hands it a
   host element and a file name and reads nothing back.
 
-The creatures' procedural jointed models (Emberling, Aquafin, Thornback; §5) are now only the
+The creatures' procedural jointed models (Maren, Wren, Bram; §5) are now only the
 fallback when a class's `.glb` fails to load; the player lane of each class draws that class's
 human model.
 

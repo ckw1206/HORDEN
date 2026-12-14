@@ -38,6 +38,7 @@ export {
   CloudConflictDialog,
   CloudRows,
   CloudUnavailableRows,
+  SettingsCaption,
   StartCloudEntry,
   privacyHref,
   termsHref,
@@ -56,7 +57,12 @@ export type {
   CloudSyncStatus,
   CloudUiState,
 } from "./cloud-view";
-export { LeaderboardRows, formatClearTime } from "./leaderboard-panel";
+export {
+  LeaderboardNamePrompt,
+  LeaderboardRows,
+  formatClearTime,
+  STATUS_KEY as SUBMISSION_STATUS_KEY,
+} from "./leaderboard-panel";
 export { LEADERBOARD_CATALOG, leaderboardStrings } from "./leaderboard-strings";
 export type { LeaderboardStrings } from "./leaderboard-strings";
 export { LEADERBOARD_IDLE_STATE } from "./leaderboard-view";

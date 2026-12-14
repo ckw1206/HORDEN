@@ -262,9 +262,9 @@ Source: `01` §15's unlock table, `11` §5.1's `CharacterDef.id` doc-comment, `0
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | `visualBoundsM` (w×d×h) | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|---|
-| `emberling` | Emberling | `player` | `capsule`, `ruleId: R-2.7` — `PLAYER_CAPSULE_*` | `capsule` + `box` facing marker | `OBJ_PLAYER_W_M` × `OBJ_PLAYER_D_M` × `OBJ_PLAYER_H_M` *(new)* | base 5 (`09` §11.3) | `public/assets/models/player/emberling.glb` | `creature_emberling` — see note ¹ | `placeholder` |
-| `aquafin` | Aquafin | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/aquafin.glb` | `creature_aquafin` — ¹ | `placeholder` |
-| `thornback` | Thornback | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/thornback.glb` | `creature_thornback` — ¹ | `placeholder` |
+| `emberling` | Maren | `player` | `capsule`, `ruleId: R-2.7` — `PLAYER_CAPSULE_*` | `capsule` + `box` facing marker | `OBJ_PLAYER_W_M` × `OBJ_PLAYER_D_M` × `OBJ_PLAYER_H_M` *(new)* | base 5 (`09` §11.3) | `public/assets/models/player/emberling.glb` | `creature_emberling` — see note ¹ | `placeholder` |
+| `aquafin` | Wren | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/aquafin.glb` | `creature_aquafin` — ¹ | `placeholder` |
+| `thornback` | Bram | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/thornback.glb` | `creature_thornback` — ¹ | `placeholder` |
 
 ¹ **The three `modelId`s are fixed in content**: the `modelId` field of each creature record (`src/content/creatures/emberling.ts`, `aquafin.ts`, `thornback.ts`). `11` §5.1's worked example fills `mdl_emberling`; that is an example, not the shipped key. The `objectId` (`emberling`, `aquafin`, `thornback`) is fixed by `01` §15 and `05` §10.6, and is what the GLB path and this record key off.
 

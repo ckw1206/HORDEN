@@ -1,5 +1,5 @@
 /**
- * `pyre_cataclysm` — the Emberling ultimate (`04` §3.2, `R-5.15`). Fire · aoe ·
+ * `pyre_cataclysm` — the Mage's ultimate (`04` §3.2, `R-5.15`). Fire · aoe ·
  * `manual`. `isUltimate: true` and `trigger: "manual"` are what make it the
  * creature's single ultimate slot occupant (`R-5.1`).
  */

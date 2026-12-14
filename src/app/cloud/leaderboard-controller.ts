@@ -8,6 +8,8 @@
  * the local save; the run is the player's either way.
  */
 
+import { classById } from "@/content/classes";
+import type { CharacterDef } from "@/content/creatures";
 import type {
   BoardQuery,
   BoardRow,
@@ -27,9 +29,9 @@ import {
   type SubmissionView,
 } from "@/ui/settings";
 import type { Locale } from "@/ui/root/kit";
+import type { ResultsRank } from "@/ui/overlays";
 import type { RecordedRun } from "../run/run-lifecycle";
 
-const AUTO_KEY = "horden-lb-auto";
 export const BOARD_PAGE = 25;
 export const RECENT_RUNS = 5;
 /** How often, and how long, a queued run is re-checked for its verdict. */
@@ -43,16 +45,32 @@ export interface LeaderboardControllerDeps {
   readonly locale: () => Locale;
   /** A one-line, non-blocking message for the player (the notices layer). */
   readonly notify: (text: string) => void;
-  readonly storage: Pick<Storage, "getItem" | "setItem">;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
   readonly log?: (entry: Record<string, unknown>) => void;
 }
 
 export interface LeaderboardController extends LeaderboardPort {
-  /** Submit a finished run if the player has joined, is signed in and has not turned it off. */
-  offerRun(run: RecordedRun): void;
+  /**
+   * Submit a finished, rankable run when the player is signed in.
+   * `onRank` hears where a submitted run stands: checking, the verdict, then the player's place.
+   */
+  offerRun(run: RecordedRun, onRank?: (rank: ResultsRank) => void): void;
   dispose(): void;
+}
+
+/** The hero filter: a board is keyed by creature id and labelled with the hero who plays it (D-562). */
+export function boardHeroes(defs: readonly CharacterDef[]): BoardHero[] {
+  return defs.map((def) => {
+    const played = classById(def.classId);
+    if (played === undefined) return { id: def.id, name: def.id, nameZhHant: def.id };
+    const zhClass = played.nameZhHant ?? played.displayName;
+    return {
+      id: def.id,
+      name: `${played.heroName} (${played.displayName})`,
+      nameZhHant: `${played.heroNameZhHant ?? played.heroName}（${zhClass}）`,
+    };
+  });
 }
 
 /** The claim `run_submit` validates (`backend/migrations/0002_leaderboards.sql`). */
@@ -106,10 +124,10 @@ export function createLeaderboardController(
   const listeners = new Set<() => void>();
   const timers = new Set<unknown>();
   let disposed = false;
-  let autoSubmit = deps.storage.getItem(AUTO_KEY) !== "0";
+  // Not shown: the player cannot change it, and a rename keeps it as the server has it.
+  let hidden = false;
   let state: LeaderboardUiState = {
     ...LEADERBOARD_IDLE_STATE,
-    autoSubmit,
     heroes: deps.heroes,
     selection: { ...LEADERBOARD_IDLE_STATE.selection, creatureId: deps.heroes[0]?.id ?? "" },
   };
@@ -169,13 +187,13 @@ export function createLeaderboardController(
   async function loadProfileAndRecent(): Promise<void> {
     if (lb === undefined || !state.signedIn) return;
     try {
-      const profile = await lb.getProfile();
-      set({ displayName: profile?.displayName ?? null, hidden: profile?.hidden ?? false });
-      if (profile !== null) {
-        set({ recent: (await lb.mySubmissions(RECENT_RUNS)).map(submissionView) });
-      } else {
-        set({ recent: [] });
-      }
+      const profile = await lb.join();
+      hidden = profile.hidden;
+      set({
+        displayName: profile.displayName,
+        ...(profile.created ? { namePrompt: true } : {}),
+      });
+      set({ recent: (await lb.mySubmissions(RECENT_RUNS)).map(submissionView) });
     } catch (error) {
       deps.log?.({ where: "leaderboard", profileFailed: String(error) });
     }
@@ -190,7 +208,7 @@ export function createLeaderboardController(
     if (state.signedIn === signedIn) return;
     set({
       signedIn,
-      ...(signedIn ? {} : { displayName: null, hidden: false, recent: [], mine: null }),
+      ...(signedIn ? {} : { displayName: null, namePrompt: false, recent: [], mine: null }),
     });
     if (signedIn) void loadProfileAndRecent();
   }
@@ -201,8 +219,38 @@ export function createLeaderboardController(
     () => undefined,
   );
 
+  /** The run's own board: its verdict lands there. */
+  const runBoard = (run: RecordedRun): BoardQuery => ({
+    mode: run.setup.mode === "classic" ? "classic" : "survival",
+    creatureId: run.setup.creatureId,
+    difficulty: run.setup.difficulty,
+    contentVersion: run.contentVersion,
+  });
+
+  /** Report a verdict; a verified run also reports the player's place on the run's board. */
+  function reportVerdict(
+    status: SubmissionView,
+    board: BoardQuery,
+    onRank: ((rank: ResultsRank) => void) | undefined,
+  ): void {
+    if (onRank === undefined) return;
+    onRank({ status });
+    if (status !== "verified" || lb === undefined) return;
+    void lb.myRank(board).then(
+      (mine) => {
+        if (mine !== null && !disposed) onRank({ status, place: mine.rank });
+      },
+      () => undefined,
+    );
+  }
+
   /** Poll a queued run until the server has a verdict, then tell the player. */
-  function watch(id: string, attempt = 0): void {
+  function watch(
+    id: string,
+    board: BoardQuery,
+    onRank?: (rank: ResultsRank) => void,
+    attempt = 0,
+  ): void {
     if (lb === undefined || disposed) return;
     const handle = setTimer(() => {
       timers.delete(handle);
@@ -212,6 +260,7 @@ export function createLeaderboardController(
           set({ recent: list.map(submissionView) });
           const mine = list.find((s) => s.id === id);
           if (mine !== undefined && TERMINAL.includes(mine.status)) {
+            reportVerdict(viewStatus(mine.status), board, onRank);
             const t = leaderboardStrings(deps.locale());
             deps.notify(
               mine.status === "verified"
@@ -222,23 +271,25 @@ export function createLeaderboardController(
             );
             if (mine.status === "verified") void loadBoard();
           } else if (attempt + 1 < VERDICT_POLL_LIMIT) {
-            watch(id, attempt + 1);
+            watch(id, board, onRank, attempt + 1);
           }
         },
         () => {
-          if (attempt + 1 < VERDICT_POLL_LIMIT) watch(id, attempt + 1);
+          if (attempt + 1 < VERDICT_POLL_LIMIT) watch(id, board, onRank, attempt + 1);
         },
       );
     }, VERDICT_POLL_MS);
     timers.add(handle);
   }
 
-  async function submit(run: RecordedRun): Promise<void> {
+  async function submit(run: RecordedRun, onRank?: (rank: ResultsRank) => void): Promise<void> {
     if (lb === undefined) return;
     const t = leaderboardStrings(deps.locale());
+    onRank?.({ status: "queued" });
     try {
       const result = await lb.submit(toBase64(run.tape.blob), buildClaim(run));
       if (result.status === "rejected") {
+        onRank?.({ status: result.reason === "not-ranked" ? "rejected" : "error" });
         deps.notify(
           result.reason === "rate-limited" ||
             result.reason === "too-many-pending" ||
@@ -253,9 +304,11 @@ export function createLeaderboardController(
       }
       deps.notify(t.noticeQueued);
       void loadProfileAndRecent();
-      if (result.status === "queued") watch(result.id);
+      // A duplicate is the same run sent again: its verdict is read the same way.
+      watch(result.id, runBoard(run), onRank);
     } catch (error) {
       deps.log?.({ where: "leaderboard", submitFailed: String(error) });
+      onRank?.({ status: "error" });
       deps.notify(t.noticeFailed);
     }
   }
@@ -286,13 +339,13 @@ export function createLeaderboardController(
       set({ selection: { ...state.selection, ...patch } });
       void loadBoard();
     },
-    saveProfile(name, hidden) {
+    saveProfile(name) {
       if (lb === undefined) return;
       void guarded(
         async () => {
           const result = await lb.setProfile(name, hidden);
           if (result.ok) {
-            set({ displayName: name, hidden });
+            set({ displayName: name, namePrompt: false });
             return "saved";
           }
           return result.reason === "bad-name"
@@ -306,31 +359,14 @@ export function createLeaderboardController(
         () => void loadProfileAndRecent(),
       );
     },
-    leave() {
-      if (lb === undefined) return;
-      void guarded(
-        async () => {
-          await lb.leave();
-          set({ displayName: null, hidden: false, recent: [], mine: null });
-          return "left";
-        },
-        () => void loadBoard(),
-      );
+    closeNamePrompt() {
+      set({ namePrompt: false, message: null });
     },
-    setAutoSubmit(on) {
-      autoSubmit = on;
-      try {
-        deps.storage.setItem(AUTO_KEY, on ? "1" : "0");
-      } catch {
-        // A private window keeps the choice for the session only.
-      }
-      set({ autoSubmit: on });
-    },
-    offerRun(run) {
+    offerRun(run, onRank) {
       if (lb === undefined || disposed) return;
-      if (!state.signedIn || state.displayName === null || !autoSubmit) return;
+      if (!state.signedIn || state.displayName === null) return;
       if (!isRankable(run)) return;
-      void submit(run);
+      void submit(run, onRank);
     },
     dispose() {
       disposed = true;

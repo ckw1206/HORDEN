@@ -25,6 +25,8 @@ import {
   SettingsScreen,
   Armory,
   SkillTree,
+  RunHistory,
+  HISTORY_CSS,
 } from "@/ui/hub";
 import { CONTENT_VERSION } from "@/content/registry";
 import { LocaleMenu, missingKeys, WINDOW_CSS } from "@/ui/root/kit";
@@ -33,6 +35,7 @@ import {
   HubScreens,
   HubShell,
   handleShellKey,
+  isTextEntry,
   SCREEN_EDGES,
   screensWithExit,
 } from "@/ui/shell";
@@ -55,6 +58,7 @@ const OPAQUE: readonly unknown[] = [
   SettingsScreen,
   Armory,
   SkillTree,
+  RunHistory,
 ];
 
 function expand(node: ReactNode, out: El[] = []): El[] {
@@ -151,6 +155,7 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     resetSkillTree: vi.fn(() => Promise.resolve({ ok: true as const })),
     resetProgress: vi.fn(() => Promise.resolve({ ok: true as const })),
     isSaveWritable: vi.fn(() => true),
+    readRunHistory: vi.fn(() => Promise.resolve([])),
   };
   const onBeginRun = vi.fn<(setup: RunSetup) => void>();
   const load = vi.fn<() => Promise<void>>(loadContent ?? (() => Promise.resolve()));
@@ -380,6 +385,15 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
     expect(r.screen().some((el) => el.type === SettingsScreen)).toBe(true);
   });
 
+  it("12-save.md §17: the History tab mounts the play history on the hub's port and locale", async () => {
+    const r = rig();
+    await toCamp(r);
+    r.store.getState().setScreen("history");
+    const history = r.screen().find((el) => el.type === RunHistory);
+    expect(history?.props["port"]).toBe(r.port);
+    expect(history?.props["locale"]).toBe("en-US");
+  });
+
   it("the Settings tab wires the reset to the port and disables it while the save is unwritable (R-15.14)", async () => {
     const r = rig();
     await toCamp(r);
@@ -405,6 +419,7 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
       START_CSS,
       COLLECTION_CSS,
       STATISTICS_CSS,
+      HISTORY_CSS,
       SETTINGS_CSS,
     };
     for (const tab of HUB_TABS) {
@@ -573,6 +588,49 @@ describe("hub keys (UI v2 §6, 08 §2.2)", () => {
     expect(r.store.getState().screen).toBe("collection");
     expect(handleShellKey("Escape", r.store, chord)).toBe(true);
     expect(r.store.getState().screen).toBe("camp");
+  });
+
+  it("while the player types in a text box, Q/E/←/→ stay in it; Esc still leaves a tab", async () => {
+    const r = rig();
+    await toCamp(r);
+    const typing = { ...ctx, typing: true };
+    for (const key of ["q", "Q", "e", "E", "ArrowLeft", "ArrowRight"]) {
+      expect(handleShellKey(key, r.store, typing), key).toBe(false);
+    }
+    expect(r.store.getState().screen).toBe("camp");
+    expect(r.store.getState().selectedCreatureId).toBe("emberling");
+    r.store.getState().setScreen("settings");
+    expect(handleShellKey("e", r.store, typing)).toBe(false);
+    expect(r.store.getState().screen).toBe("settings");
+    expect(handleShellKey("Escape", r.store, typing)).toBe(true);
+    expect(r.store.getState().screen).toBe("camp");
+  });
+
+  it("text boxes, textareas and editable elements count as typing; sliders and buttons do not", () => {
+    const input = (type?: string) => ({
+      tagName: "INPUT",
+      ...(type === undefined ? {} : { type }),
+    });
+    for (const target of [
+      input(),
+      input("text"),
+      input("search"),
+      input("email"),
+      { tagName: "TEXTAREA" },
+      { tagName: "DIV", isContentEditable: true },
+    ]) {
+      expect(isTextEntry(target as unknown as EventTarget), JSON.stringify(target)).toBe(true);
+    }
+    for (const target of [
+      input("range"),
+      input("checkbox"),
+      input("radio"),
+      { tagName: "BUTTON" },
+      { tagName: "DIV", isContentEditable: false },
+      null,
+    ]) {
+      expect(isTextEntry(target as unknown as EventTarget), JSON.stringify(target)).toBe(false);
+    }
   });
 
   it("←/→ switch Camp's creature, wrapping, except inside a field or on another tab", async () => {

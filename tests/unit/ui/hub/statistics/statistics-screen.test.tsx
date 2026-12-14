@@ -14,6 +14,7 @@ import {
   StatisticsScreen,
 } from "@/ui/hub/statistics";
 import { missingKeys } from "@/ui/root/kit";
+import { CLOUD_IDLE_STATE, type CloudPort } from "@/ui/settings";
 
 const FRESH: StatisticsReadModel = {
   totalRuns: 0,
@@ -124,6 +125,22 @@ describe("UI v3 §5.3 Statistics window (08 §4.4)", () => {
     expect(html).toMatch(/data-testid="statistics-caption"[^>]*>Profile · This device</);
     expect(html.match(/class="hz-stat-tile"/g)).toHaveLength(9);
     expect(html.match(/class="hz-stat-tile"[^>]*><svg[^>]*data-glyph=/g)).toHaveLength(9);
+  });
+
+  it("says the profile is in the cloud, not this device's alone, while signed in", () => {
+    const cloud = (signedIn: boolean): CloudPort =>
+      ({
+        getState: () => ({ ...CLOUD_IDLE_STATE, signedIn }),
+        subscribe: () => () => undefined,
+      }) as unknown as CloudPort;
+    const caption = (port: CloudPort, locale?: "zh-Hant-TW") =>
+      renderToString(
+        <StatisticsScreen statistics={FRESH} cloud={port} {...(locale ? { locale } : {})} />,
+      ).match(/data-testid="statistics-caption"[^>]*>([^<]*)</)?.[1];
+    expect(caption(cloud(true))).toBe("Profile · Cloud save");
+    expect(caption(cloud(true), "zh-Hant-TW")).toBe("個人檔案 · 雲端存檔");
+    expect(caption(cloud(false))).toBe("Profile · This device");
+    expect(caption(cloud(false), "zh-Hant-TW")).toBe("個人檔案 · 本裝置");
   });
 
   it("a fresh profile shows zeros and 00:00:00 in all nine cells, never blank", () => {

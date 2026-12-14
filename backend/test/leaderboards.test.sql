@@ -1,4 +1,4 @@
--- SQL tests for 0002_leaderboards.sql on plain Postgres with supabase-stub.sql.
+-- SQL tests for 0002_leaderboards.sql and 0007_leaderboard_autojoin.sql on plain Postgres with supabase-stub.sql.
 -- Run with run.sh. Every check raises on failure; psql runs with ON_ERROR_STOP.
 \set ON_ERROR_STOP 1
 
@@ -10,7 +10,9 @@ end $$;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
   ('00000000-0000-0000-0000-00000000000b', 'b@example.test'),
-  ('00000000-0000-0000-0000-00000000000c', 'c@example.test');
+  ('00000000-0000-0000-0000-00000000000c', 'c@example.test'),
+  ('00000000-0000-0000-0000-00000000000d', 'd@example.test'),
+  ('00000000-0000-0000-0000-00000000000e', 'e@example.test');
 
 -- A syntactically valid-looking blob: gzip magic then filler. The worker, not SQL, judges the content.
 create or replace function pg_temp.tape(n int) returns text language sql as $$
@@ -27,7 +29,8 @@ set role authenticated;
 select pg_temp.eq('anon-less join rejects bad name', (public.leaderboard_set_profile('<b>'))->>'reason', 'bad-name');
 select pg_temp.eq('too short', (public.leaderboard_set_profile('x'))->>'reason', 'bad-name');
 select pg_temp.eq('join', (public.leaderboard_set_profile('Alice'))->>'status', 'ok');
-select pg_temp.eq('profile', (public.leaderboard_my_profile())->>'display_name', 'Alice');
+select pg_temp.eq('profile', (public.leaderboard_join())->>'display_name', 'Alice');
+select pg_temp.eq('an existing profile is not created again', (public.leaderboard_join())->>'created', 'false');
 select pg_temp.eq('rename is rate limited', (public.leaderboard_set_profile('Alice2'))->>'reason', 'rate-limited');
 select pg_temp.eq('hide toggle keeps name', (public.leaderboard_set_profile('Alice', true))->>'status', 'ok');
 select public.leaderboard_set_profile('Alice', false);
@@ -36,6 +39,19 @@ select pg_temp.eq('zh name', (select (public.leaderboard_set_profile('Alice'))->
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
 select pg_temp.eq('name taken, any case', (public.leaderboard_set_profile('aLiCe'))->>'reason', 'name-taken');
 select pg_temp.eq('join b', (public.leaderboard_set_profile('小明'))->>'status', 'ok');
+
+-- ---- automatic join ---------------------------------------------------------------------------
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select pg_temp.eq('first join creates the profile', (public.leaderboard_join())->>'created', 'true');
+select pg_temp.eq('with a default name', (public.leaderboard_join())->>'display_name', 'Player 000000');
+select pg_temp.eq('the first rename is not rate limited', (public.leaderboard_set_profile('Dora'))->>'status', 'ok');
+select pg_temp.eq('the second one is', (public.leaderboard_set_profile('Dora2'))->>'reason', 'rate-limited');
+reset role;
+update public.leaderboard_players set display_name = 'Player 000000', name_key = 'player 000000'
+  where user_id = '00000000-0000-0000-0000-00000000000d';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
+select pg_temp.eq('a taken default name gets a longer one', (public.leaderboard_join())->>'display_name', 'Player 0000000');
 
 -- ---- submit ---------------------------------------------------------------------------------
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
@@ -165,14 +181,8 @@ select pg_temp.eq('expired lease is re-claimed', (select id from public.run_clai
 select pg_temp.eq('attempts counted', (select attempts from public.run_submissions where id = '11111111-1111-1111-1111-111111111111'), 2::smallint);
 select pg_temp.eq('exhausted job is an error', (select status from public.run_submissions where id = '22222222-2222-2222-2222-222222222222'), 'error');
 
--- ---- leave and delete -----------------------------------------------------------------------
+-- ---- delete ---------------------------------------------------------------------------------
 reset role;
-set role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
-select public.leaderboard_leave();
-reset role;
-select pg_temp.eq('leave clears entries', (select count(*) from public.leaderboard_entries where user_id = '00000000-0000-0000-0000-00000000000b'), 0::bigint);
-select pg_temp.eq('leave clears profile', (select count(*) from public.leaderboard_players where user_id = '00000000-0000-0000-0000-00000000000b'), 0::bigint);
 delete from auth.users where id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.eq('account delete cascades', (select count(*) from public.leaderboard_players where user_id = '00000000-0000-0000-0000-00000000000a'), 0::bigint);
 select pg_temp.eq('...and entries', (select count(*) from public.leaderboard_entries where user_id = '00000000-0000-0000-0000-00000000000a'), 0::bigint);

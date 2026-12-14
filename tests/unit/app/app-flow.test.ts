@@ -38,7 +38,7 @@ import {
   type RunLifecycle,
   type RunSurface,
 } from "@/app/run";
-import type { RunSetup } from "@/core/contracts";
+import type { RunHistoryEntry, RunSetup } from "@/core/contracts";
 import { treeByClass, type SkillTreeDef } from "@/content/skill-trees";
 import { createCampSeam, type CampSeam } from "./hub/camp-seam";
 import { itemRecord } from "../ui/gear-profile";
@@ -81,6 +81,8 @@ interface FakeSave extends AppSave {
   readonly profile: ProfileDoc;
   readonly rankWrites: Array<{ id: string; doc: CharacterDoc }>;
   readonly settles: RunResult[];
+  /** The play history entries the lifecycle recorded (`12` §17), oldest first. */
+  readonly histories: RunHistoryEntry[];
   /** The camp operations' seam; its `calls` counts every one that reached it. */
   readonly camp: CampSeam;
   failSettlesRemaining: number;
@@ -113,6 +115,7 @@ function createFakeSave(
     profile,
     rankWrites: [],
     settles: [],
+    histories: [],
     camp,
     failSettlesRemaining: 0,
     load: () => {
@@ -121,6 +124,11 @@ function createFakeSave(
     },
     peekProfile: () => (loaded ? profile : null),
     ...camp,
+    appendRunHistory: (entry) => {
+      save.histories.push(entry);
+      return Promise.resolve(true);
+    },
+    readRunHistory: () => Promise.resolve([...save.histories].reverse()),
     loadSettings: () =>
       options.failSettings === true
         ? Promise.reject(new Error("settings store unavailable"))
@@ -170,6 +178,8 @@ function createHarness(
     failRenderer?: boolean;
     /** The window the run-start floor reads (`R-1.22`); the minimum supported viewport by default. */
     viewport?: { width: number; height: number };
+    /** Signed in to cloud save when a run ends. */
+    signedIn?: boolean;
   } = {},
 ) {
   const save = options.save ?? createFakeSave();
@@ -188,6 +198,7 @@ function createHarness(
 
   const controller: AppController = createAppController({
     save,
+    ...(options.signedIn === undefined ? {} : { signedIn: () => options.signedIn === true }),
     createRenderer: () => {
       if (options.failRenderer === true) throw new Error("WebGL unavailable");
       const renderer = {
@@ -380,6 +391,29 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     expect(h.controller.hubStore.getState().essenceBalance).toBe(50 + FAKE_BANKED);
   });
 
+  it("12-save.md §17: a finished run is recorded in the play history once, from the results step", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.run(180);
+    await flush();
+    expect(h.save.histories).toHaveLength(0);
+
+    h.endRun();
+    await flush();
+    expect(h.save.histories).toHaveLength(1);
+    const entry = h.save.histories[0]!;
+    expect(entry.creatureId).toBe("emberling");
+    expect(entry.difficulty).toBe("Normal");
+    expect(entry.summary).toBe(h.save.settles[0]);
+    expect(entry.id).toBe(`${entry.endedAt}-${SEEDS[0]}`);
+    expect(entry.defense).toBeNull();
+
+    h.run(300);
+    await flush();
+    expect(h.save.histories).toHaveLength(1);
+  });
+
   it("R-23.8, R-23.17: the automatic save hands the settle's cap report to the results persistence", async () => {
     const loot = {
       added: [],
@@ -400,6 +434,18 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     await flush();
     const lifecycle = h.controller.activeRun()!;
     expect(lifecycle.persistence().loot).toBe(loot);
+  });
+
+  it("a run that ends signed in to cloud save tells the results screen, so no device-only line shows", async () => {
+    for (const signedIn of [true, false]) {
+      const h = createHarness({ signedIn });
+      await h.walkToModeSelect("emberling", "classic");
+      h.begin();
+      h.run(3);
+      h.endRun();
+      await flush();
+      expect(h.controller.activeRun()!.persistence().cloud).toBe(signedIn ? true : undefined);
+    }
   });
 
   it("quitting to Camp after the run ends returns the saved profile, rank and Essence both written", async () => {

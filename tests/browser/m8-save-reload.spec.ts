@@ -669,7 +669,7 @@ async function readCharacterStoreKeys(page: Page): Promise<string[]> {
     const idbModule = await import(/* @vite-ignore */ idbUrl);
     // `openSaveDb` is the service's own lazy opener, so this read cannot create a
     // half-built database the service would later refuse to upgrade: an absent
-    // database becomes the same seven-store database boot would have made it, empty
+    // database becomes the same nine-store database boot would have made it, empty
     // either way.
     const db = await idbModule.openSaveDb();
     try {
@@ -863,10 +863,10 @@ async function installIdbJournal(page: Page): Promise<void> {
     const bump = (map: Record<string, number>, key: string): void => {
       map[key] = (map[key] ?? 0) + 1;
     };
-    // An EXACT allowlist of store names — not a prefix test. The first seven entries are the
+    // An EXACT allowlist of store names — not a prefix test. The first nine entries are the
     // save layer's own: `SAVE_STORE_NAMES` in `idb.ts` (the store inventory
-    // table of `12-save.md` §3.2). The eighth, `meta`, is not a store the save layer
-    // creates (`SAVE_STORE_NAMES` has seven entries and the string `"meta"` is not a
+    // table of `12-save.md` §3.2). The tenth, `meta`, is not a store the save layer
+    // creates (`SAVE_STORE_NAMES` has nine entries and the string `"meta"` is not a
     // store name anywhere in `src/`); it is a spare allowlist entry that no real
     // call reaches. Anything not on this list is a test's own scratch store and lands in `otherStoreCalls`
     // instead of the gate's per-store counts, so it cannot be mistaken for a save
@@ -880,6 +880,8 @@ async function installIdbJournal(page: Page): Promise<void> {
         "settings_backup",
         "characters",
         "characters_backup",
+        "history",
+        "history_backup",
         "quarantine",
         "meta",
       ].includes(name);
@@ -1233,12 +1235,14 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(seeded.contentVersion, "the record carries the running registry fingerprint").toBe(
         "m3-1",
       );
-      expect(seeded.dbVersion, "one version, as 12-save.md §3.2's opening note pins").toBe(1);
+      expect(seeded.dbVersion, "the version 12-save.md §3.2's opening note pins").toBe(2);
       // The store set the journal's allowlist claims to know, measured
       // from the real connection rather than from a comment.
       expect([...seeded.storeNames].sort(), "the save database's real stores").toEqual([
         "characters",
         "characters_backup",
+        "history",
+        "history_backup",
         "profile",
         "profile_backup",
         "quarantine",

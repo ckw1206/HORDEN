@@ -160,7 +160,7 @@ Init brief §18 lists "Achievements" among the persisted set, but MVP scope (bri
 | Replay state hash | A determinism assertion, not player data | R-16.5; §1.2 above |
 | Transient UI state (open overlay, hover, menu pane, tooltip, level-up candidate cards) | UI-only Zustand state, owned by `ui/store`; not durable | 10-modules §10 |
 | Per-run `RunStats` (05 §11.1) | Folds into D4 at settle, then discarded with the run | 05 §11.3 |
-| The `RunResult` payload itself | Already folded into D1/D3/D4/D5 by the settle transaction; only `lastSettledRunId` (§11) is kept | 05 §8.2 |
+| The `RunResult` payload itself | Already folded into D1/D3/D4/D5 by the settle transaction; only `lastSettledRunId` (§11) is kept. A display copy of a finished run's summary is kept apart, in the play history record (§17), which no settle reads | 05 §8.2; §17 |
 | Run-scoped reroll/banish budgets, banished-upgrade set | Run-scoped | R-9.10; 05 §1.1 |
 | **Any run-scoped value inside D8** — e.g. a character's in-progress score, its current tier *progress within this run*, its live combination state | **D8 stores only folds of a finished run** (a best, a count, a settled tier); a run-scoped value in D8 is forbidden by §2.9.2 | §2.9.2; §1.1 above |
 | Content records | Never embedded in a save; the save holds **ids** and a `contentVersion` reference | 11 §7.2 |
@@ -240,7 +240,7 @@ The same run end updates **both** tiers, and this document must say which number
 
 ### 3.2 Object stores, keys, and slots
 
-A single IndexedDB database, one version, created lazily on first write: Laziness is about **records**, not the connection: opening a cold database — through a read door as well as a write — creates the empty database and its empty object stores, and that open writes no record; an empty store reads as a missing record, which is §7.3's missing-record default.
+A single IndexedDB database, at version 2 (`SAVE_DB_VERSION`; version 2 added the two `history` stores, §17, and the upgrade creates any missing store), created lazily on first write: Laziness is about **records**, not the connection: opening a cold database — through a read door as well as a write — creates the empty database and its empty object stores, and that open writes no record; an empty store reads as a missing record, which is §7.3's missing-record default.
 
 | Object store | Key | Holds | Purpose |
 |---|---|---|---|
@@ -251,6 +251,8 @@ A single IndexedDB database, one version, created lazily on first write: Lazines
 | `quarantine` | auto-increment | a rejected envelope plus `{ reason, at }` | preserves an unmigratable/corrupt record for debugging without blocking a fresh start (§7, §9) |
 | `characters` | **character content id** | a `SaveEnvelope<CharacterDoc>` (§4) per character | the per-character durable tier (D8, §2.9) |
 | `characters_backup` | **character content id** | the previous good `SaveEnvelope<CharacterDoc>` for that id | one-deep backup for the character tier (§9, §9.6) |
+| `history` | `"local"` | the `SaveEnvelope<HistoryDoc>` (§17) | the play history: finished runs, newest first |
+| `history_backup` | `"local"` | the previous good history envelope | one-deep backup (§9, §17) |
 
 - **Key scheme.** One fixed string key `"local"` per store for `profile`/`profile_backup`/`settings`/`settings_backup`; **one key per character id** in `characters`/`characters_backup`. MVP is a **single local profile** (no accounts, brief §20; `17` §3); an account-scoped key is the future-sync seam (§12) and is **not** built. *(The per-record keys in the two `characters*` stores are **record** keys within the one local profile, not account scoping — see §3.3.)*
 - **`ContentVersion` / id references.** The database name and the object-store names are stable and independent of `contentVersion`; a content change never renames a store. **This is what makes the `characters` store's key stable across a content rename in the store-name sense — but not in the key-value sense; §3.3.4 states the risk plainly.**
@@ -1467,6 +1469,18 @@ materials, D1 gold together); salvage (removes the item, adds materials and refu
 together); tree reset. The settle (T1, T6) gains R-23.14's credit and R-23.8's overflow in its
 existing single transaction (`05` §20.3), with the run's gold added to `goldBalance` and clamped
 at `GOLD_BALANCE_MAX` (R-23.17).
+
+## 17. The play history record (D-693)
+
+*Built in `services/save/history.ts` (pure) and `SaveService.appendRunHistory` / `readRunHistory`.* A list of finished runs for the History tab (`08` §4.4a), so a player can re-open a past run's results screen. It is a display record: no settle, purchase or rule reads it, and losing it loses nothing the player earned.
+
+- **Store and key.** `history` at `"local"`, rotated into `history_backup` by §9.2's one-deep promote. Its own migration chain, `HISTORY_CHAIN`, starts at `1.7` and is empty.
+- **Payload.** `HistoryDoc { runs: RunHistoryEntry[] }`, newest first. An entry is `{ id, endedAt, creatureId, difficulty, summary, picks, defense }`: `id` is `"<endedAt>-<runSeed>"`, `endedAt` the wall-clock end in ms, `summary` the run's `RunResultSummary` as the results screen got it, `picks` the build tally's picks in pick order, `defense` `{ roundsCleared, devotionEarned }` for a defense run and `null` otherwise.
+- **When it is written.** At the results edge, after the rank write, behind the same writability gate (§8): a run modified by the dev overlay, a stress-scene run or a run whose save is unwritable is not listed. One append per run; an id already present is a no-op. A local record newer than this build (F4) is never overwritten. The append never throws; a failed write loses that one entry.
+- **Caps.** At most `RUN_HISTORY_MAX = 50` runs and `RUN_HISTORY_MAX_BYTES = 200000` bytes of payload JSON, the oldest dropped first, so the record fits the cloud's 262144-byte envelope (`17` §7).
+- **Validation and repair.** A payload that is not an object with a `runs` array is rejected (§7.4). Otherwise every entry is rebuilt from its declared fields: an entry outside the grammar is dropped (`entry-dropped`), a duplicate id keeps its first copy and an out-of-order list is re-sorted (`sorted-deduped`). A field this build does not declare is dropped on read (§7.4's rule, applied early because the record holds nothing earned).
+- **Sync.** The record syncs as store `history`, key `""` (`17` §9.4): a diverged history is merged without a prompt (union by id, local copy wins a shared id, then the caps), and the merge is uploaded on the cloud's revision.
+- **Reset.** Reset progress (§8) clears `history` and `history_backup` with the other progress stores.
 
 ---
 

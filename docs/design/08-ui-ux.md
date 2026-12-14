@@ -68,7 +68,7 @@ Every screen the MVP needs, as nodes; every legal move between them, as edges. A
 | N12 | `RunResults` | `ui/overlays` | full-screen over frozen `Run` | `Run` (session enters `RUN_RESULTS`, R-1.14) | Retry → `Run` (new run); Camp → `Camp`; neither is a dead end |
 | N13 | `PerfOverlay` | `render`/`ui` (dev only) | modal, dev-gated | `Run`, `F3` or `?perf=1` (`13-performance.md` §11.3); planned, not built (the dev overlay is `?debug=1`, `ui/debug`) | `F3` again closes it |
 
-**The hub is one screen with six tabs (UI v2 §5.0, §16.1; `HUB_TABS` in `src/ui/store/hub-store.ts`).** `Camp` (N1) merges the former main menu, character select and mode/region select; `CreatureCollection` (N4), the Armory (§16.2), the Skill Tree (§16.3), `Statistics` (N6) and `SettingsHub` (N7) are tabs of its top bar, with no Back chain. N2, N3 and N5 are retired IDs, kept so citations elsewhere resolve; they name no screen.
+**The hub is one screen with seven tabs (UI v2 §5.0, §16.1; `HUB_TABS` in `src/ui/store/hub-store.ts`).** `Camp` (N1) merges the former main menu, character select and mode/region select; `CreatureCollection` (N4), the Armory (§16.2), the Skill Tree (§16.3), `Statistics` (N6), History (§4.4a) and `SettingsHub` (N7) are tabs of its top bar, with no Back chain. N2, N3 and N5 are retired IDs, kept so citations elsewhere resolve; they name no screen.
 
 The **boss health bar** and the **region/wave progress indicator** are not nodes: they are HUD elements that appear and disappear inside `Run` (§6.6, §6.7). The **level-up "forced choice" at a region transition** (R-1.10) reuses `N9` unchanged — the session is `REGION_TRANSITION` and the same overlay opens (`05-progression-meta.md` §3.1).
 
@@ -368,6 +368,12 @@ Renders exactly the persisted set of `R-15.1` / `05` §11.1, and nothing else (n
 The nine rows are the whole screen: the local rank and the per-character record (`12` D8) are not shown (`DECISIONS.md` D-304). `totalPlaytimeS` and `bestSurvivalTimeS` format as `hh:mm:ss`; the other integer counters show as integers and `Creatures unlocked` shows `n / N` (owned of total creatures); a fresh profile shows every row as zero (`00:00:00` for the two times, `0 / N` for creatures). The values come from the port's `StatisticsReadModel` (§4.6), which carries the durable `StatisticsDoc` fields and no more.
 
 This screen has no "clear statistics" control: nothing in the rulebook grants one and adding it would be scope creep (`AGENTS.md` §5).
+
+### 4.4a History (D-693)
+
+The finished runs of the play history (`12` §17), newest first, in one window titled "History" / 「戰績」 with the caption "Newest first" / 「最新在前」. Each run is one row button: the hero, the outcome, the end date and time, mode and difficulty, then Time (survived, `mm:ss`), Kills and Level. No runs yet shows one line ("No runs yet. Every run you finish shows up here."). Statistics stays the nine totals of §4.4; the list is its own tab.
+
+Pressing a row opens that run's results screen (§8.3-§8.5) over the tab, rebuilt from the stored summary, picks and defense figures: finished on open (no reveal rail), the grouped picks with the full order folded (D-691), and one Back button in place of Retry and Camp. Back or Esc closes it and returns focus to the row. The rank row is not shown for a past run (the place is not stored). A run modified by the dev overlay, a stress-scene run and a run whose save is unwritable are not listed (`12` §17).
 
 ### 4.5 `SettingsHub` (N7) and `SettingsOverlay` (N11)
 
@@ -1335,7 +1341,7 @@ number comes from a rule ID or from the save; this section fixes layout, flow an
 ### 16.1 Hub tabs
 
 The hub gains two tabs after **Characters**: **Armory** (§16.2) and **Skill Tree** (§16.3), making
-six (Camp, Characters, Armory, Skill Tree, Statistics, Settings; the Laboratory is retired, R-15.15, D-576); `Q`/`E` and the pad bumpers cycle all six (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
+six (Camp, Characters, Armory, Skill Tree, Statistics, Settings; the Laboratory is retired, R-15.15, D-576); History (§4.4a, D-693) later makes seven, and `Q`/`E` and the pad bumpers cycle them all (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
 state through `services/save`, and never touch a sim. Each is added in the branch that builds its
 data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGENTS.md` §5). The Armory is built (`ui/hub/armory`, branch B4): the class switcher opens on the highlighted creature's class, the slot grid is the class's slots, and every control of §16.2 works: Equip, Unequip, Upgrade, Reroll on a selected affix, Salvage (Epic and Ultimate behind the confirm dialog) and the slot and rarity filters. A control the profile cannot afford is a native disabled button with its reason beside it ("Need 4 more Ember Shards", "Max level", "Select an affix to reroll", "Warrior only", "Inventory full", "Unequip to salvage"). Every action is one profile write through `HubPort` and is refused while a run is live (`R-18.15`). Stat values are `itemStatEntries` formatted as a percentage, except Max HP (points) and HP Regen (per second); the card's cost lines are derived from the item's level and reroll count with the `content/gear` formulas, and its refund from the item's saved `spent` (a failed attempt costs as much as a success, R-23.24).
 

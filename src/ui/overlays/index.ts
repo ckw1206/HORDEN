@@ -14,7 +14,7 @@ export type { LevelUpCardView, LevelUpChoice, LevelUpView } from "./level-up/lev
 export { contentUpgradeCopy } from "./level-up/upgrade-copy";
 export type { UpgradeCopy, UpgradeCopyResolver } from "./level-up/upgrade-copy";
 export { ConnectedResults, ResultsScreen, ResultsScreenView } from "./results/results-screen";
-export type { ResultsPersistence } from "./results/results-screen";
+export type { ResultsPersistence, ResultsRank, ResultsReview } from "./results/results-screen";
 export {
   finishedReveal,
   initialReveal,
