@@ -81,9 +81,9 @@ How it fits together:
 
 What you must set up (once), on the VPS that already hosts HORDEN:
 
-1. **Give the relay its own name and certificate.** Cloudflare cannot proxy the relay, so it answers on `relay.kylelabs.site`, a grey-cloud (DNS only) A record to the VPS, with a public certificate for that name (`deploy/README.md` §7). Set `TURN_CERT_DIR` to the directory holding `fullchain.pem` and `privkey.pem` (Let's Encrypt: `/etc/letsencrypt/live/relay.kylelabs.site`); coturn must be able to read the key (`chmod` the directory, or copy the pair into `backend/relay/certs/`). After each renewal run `docker compose restart coturn`. If the site's certificate is held by a reverse proxy (Caddy, Traefik), copy or mount its files instead.
-2. **Firewall** (the VPS provider's panel and `ufw`): allow `3478` UDP and TCP, `5349` TCP, and UDP `49160-49400`. Leave 80/443 to the web server: the relay's TLS port is 5349, not 443 (it works on all but the strictest networks; the plain 3478 TCP fallback helps those).
-3. **Secrets and variables.** `openssl rand -hex 32` makes `TURN_SECRET`. Add to the `.env` next to `compose.yml` (see `backend/relay/relay.env.example`): `TURN_SECRET`, `TURN_EXTERNAL_IP` (the VPS public IPv4), and optionally `TURN_REALM`, `TURN_TLS_PORT`, `TURN_CERT_DIR`. Start it next to the game: `docker compose --profile relay up -d`. The `coturn` service in `compose.yml` uses host networking like the game; the `horden` service is unaffected.
+1. **Give the relay its own name.** Cloudflare cannot proxy the relay, so it answers on `relay.kylelabs.site`, a grey-cloud (DNS only) A record to the VPS (`deploy/README.md` §7). TLS for `turns:` is terminated by Nginx Proxy Manager, not by coturn: add a **Stream** from incoming TCP port `5349` to `127.0.0.1:3478` (TCP) with an SSL certificate for `relay.kylelabs.site`. NPM renews it, so coturn holds no certificate or key. Be aware that NPM writes a stream access log (`stream-<id>_access.log`) with the connecting client IPs: turn it off for this stream or keep it short-lived, and keep the privacy page's wording true (step 6).
+2. **Firewall** (the provider's ingress rules and `firewalld`/`ufw`): allow `3478` UDP and TCP, `5349` TCP (NPM) and UDP `49160-49400`. Leave 80/443 to the web server. **Then add the host rule that confines coturn** (below) before the first `docker compose --profile relay up`.
+3. **Secrets and variables.** `openssl rand -hex 32` makes `TURN_SECRET`. Add to the `.env` next to `compose.yml` (see `backend/relay/relay.env.example`): `TURN_SECRET`, `TURN_EXTERNAL_IP` (the VPS public IPv4), `TURN_RELAY_IP` (its private address, e.g. `10.0.0.170` on OCI) and optionally `TURN_REALM`. Start it next to the game: `docker compose --profile relay up -d`. The `coturn` service in `compose.yml` uses host networking like the game; the `horden` service is unaffected.
 4. **Deploy the function** with the same secret and the URLs the browsers use:
 
    ```text
@@ -94,12 +94,20 @@ What you must set up (once), on the VPS that already hosts HORDEN:
 
    No client environment variable is needed: the browser gets the URLs and credentials from the function.
 5. **Check it:** in two browsers sign in, make a lobby, start it. Open `chrome://webrtc-internals` and confirm the selected candidate pair is `relay`. Edge Functions > turn-credentials > Logs shows 200s; a 503 means the secrets are not set, a 403 means the caller was not in a started lobby.
-6. **Privacy page** already says IP addresses are hidden behind the relay. coturn keeps no log of connecting addresses (`no-stdout-log`, `log-file=/dev/null`); keep it that way or change the sentence. If the VPS firewall is a cloud firewall, remember it is separate from `ufw`.
+6. **Privacy page** already says IP addresses are hidden behind the relay. coturn keeps no log of connecting addresses (`no-stdout-log`, `log-file=/dev/null`), but the NPM stream in front of it can (step 1): disable that log, or change the sentence. If the VPS firewall is a cloud firewall, remember it is separate from `ufw`.
 
 Hardening (already in `compose.yml` and `backend/relay/turnserver.conf`; check it stays that way):
 
-- **Cannot reach the VPS's other services.** coturn refuses to relay to loopback, the VPS's own public IP (added at start from `TURN_EXTERNAL_IP`), all RFC 1918 and link-local ranges (10/8, 172.16/12 which covers the Docker bridge 172.17.0.0/16 and compose networks, 192.168/16, 169.254/16, 100.64/10), multicast and IPv6 loopback, unique-local and link-local. So a player cannot use the relay to probe the game, the verifier or any container. If you change Docker's `default-address-pools` to a range outside those, add it to `denied-peer-ip`.
-- **Not root.** The container runs as `nobody` (65534), with all Linux capabilities dropped, `no-new-privileges`, a read-only filesystem, a process cap and 512 MB / 1 CPU. All its ports are above 1024.
+- **Cannot reach the VPS's other services.** coturn refuses to relay to loopback, all RFC 1918 and link-local ranges (10/8, 172.16/12 which covers the Docker bridge 172.17.0.0/16 and compose networks, 192.168/16, 169.254/16, 100.64/10), multicast and IPv6 loopback, unique-local and link-local. So a player cannot use the relay to probe the game, the verifier or any container. The single exception is `TURN_RELAY_IP`, the server's own private address (`--allowed-peer-ip`): two players' relay allocations live there and must reach each other. That makes the server's own UDP ports reachable from a relay peer, so **the host firewall is what protects them**: a permanent `firewalld` direct rule lets only uid 65534 (coturn's user, shared with the container under host networking) open new UDP flows to that address on `49160-49400` and rejects every other new UDP flow from it (replace `10.0.0.170` with your `TURN_RELAY_IP`):
+
+  ```text
+  firewall-cmd --permanent --direct --add-rule ipv4 filter OUTPUT 0 -m owner --uid-owner 65534 -d 10.0.0.170 -p udp --dport 49160:49400 -j ACCEPT
+  firewall-cmd --permanent --direct --add-rule ipv4 filter OUTPUT 1 -m owner --uid-owner 65534 -d 10.0.0.170 -p udp -j REJECT
+  firewall-cmd --reload
+  ```
+
+  A rebuilt server needs this rule before coturn starts. If you change Docker's `default-address-pools` to a range outside those, add it to `denied-peer-ip`.
+- **Not root.** The container runs as `nobody` (65534), with all Linux capabilities dropped except `NET_BIND_SERVICE` (coturn does not start without it), `no-new-privileges`, a read-only filesystem, a process cap and 512 MB / 1 CPU. All its ports are above 1024.
 - **Pinned, current image.** `coturn/coturn:4.9.0` by digest. Update by changing both the tag and the digest (`docker buildx imagetools inspect coturn/coturn:<tag>`); check coturn's security advisories now and then.
 - **Quotas and caps.** `user-quota=12` allocations per credential, `total-quota=200` overall, `max-bps=262144` (256 kB/s) per allocation, `bps-capacity=20000000` for the whole relay, no TCP relaying, no CLI, the relay port range limited to 49160-49400.
 - **Credentials.** 6-hour HMAC credentials, issued only to members of a started lobby; the secret is in `.env` (keep it `chmod 600`, never in git) and the Supabase function secrets only.

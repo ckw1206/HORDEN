@@ -146,7 +146,7 @@ The relay is a TURN server that players reach directly, so Cloudflare cannot pro
 record to the VM's public IP that stays grey-cloud (DNS only). The Cloudflare origin certificate is
 trusted only by Cloudflare, so the relay's TLS port needs a public certificate for that name, for
 example from certbot's Cloudflare DNS plugin (port 80 is closed to everything but Cloudflare). Put
-the name in `TURN_URLS` and the certificate in `TURN_CERT_DIR` (`backend/README.md`, "Co-op
+the name in `TURN_URLS`; Nginx Proxy Manager holds the certificate (`backend/README.md`, "Co-op
 relay"). Before opening its ports to `0.0.0.0/0`, check in the relay's config that:
 
 - relaying to private and local addresses is denied, including the VCN's own range (often
