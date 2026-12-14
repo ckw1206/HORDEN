@@ -301,6 +301,9 @@ describe("hub port: the profile read model, the settings model and the run setup
       equipItem: true,
       upgradeItem: true,
       awakenItem: true,
+      socketGlyph: true,
+      fuseGlyph: true,
+      rerollGlyph: true,
       repairItem: true,
       rerollAffix: true,
       salvageItem: true,
@@ -310,7 +313,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       isSaveWritable: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      7, 21, 6, 14,
+      7, 21, 6, 17,
     ]);
   });
 

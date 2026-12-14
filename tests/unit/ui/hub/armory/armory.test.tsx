@@ -18,7 +18,7 @@ import {
   upgradeCost,
 } from "@/content/gear";
 import { createHubPort } from "@/app/hub";
-import { salvageRefund } from "@/services/save";
+import { salvageRefund, type GlyphRecord } from "@/services/save";
 import { rerollAffix, upgradeItem } from "@/services/save/inventory";
 import {
   ARMORY_CATALOG,
@@ -430,6 +430,84 @@ describe("awaken seals (R-23.37)", () => {
     const ui = render(view, NO_ACTIONS);
     expect(ui.byId("armory-warden-seals")).toBeDefined();
     expect(ui.byId("armory-hardened-seals")).toBeDefined();
+  });
+});
+
+describe("glyphs (R-23.40, R-23.41)", () => {
+  const bow = (over = {}) => itemRecord(1, { baseId: "windthread_longbow", ...over });
+  const glyph = (uid: number, over: Partial<GlyphRecord> = {}): GlyphRecord => ({
+    uid,
+    trait: "damagePct",
+    level: 1,
+    sub: "critChance",
+    rerolls: 0,
+    socketedIn: null,
+    ...over,
+  });
+
+  it("R-23.40: only a weapon card has a glyph panel, and with no glyph it says how to find one", () => {
+    const view = buildArmoryView(
+      state({ profile: gearProfile([bow(), itemRecord(2)]), selectedUid: 1 }),
+    );
+    expect(view.card!.glyphs).toMatchObject({
+      heading: "Glyphs · 0 of 1 sockets",
+      socketed: [],
+      loose: [],
+    });
+    expect(view.card!.glyphs!.emptyText).toContain("boss");
+    const gloves = buildArmoryView(
+      state({ profile: gearProfile([bow(), itemRecord(2)]), selectedUid: 2 }),
+    );
+    expect(gloves.card!.glyphs).toBeNull();
+  });
+
+  it("R-23.40: socketed glyphs show their summed line; a full weapon holds back Socket", () => {
+    const profile = gearProfile([bow()], {
+      glyphs: [glyph(1, { socketedIn: 1, level: 2 }), glyph(2)],
+      ink: 3,
+    });
+    const panel = buildArmoryView(state({ profile, selectedUid: 1 })).card!.glyphs!;
+    expect(panel.heading).toBe("Glyphs · 1 of 1 sockets");
+    expect(panel.socketed.map((g) => [g.uid, g.name, g.place.label])).toEqual([
+      [1, "Damage glyph · Lv 2", "Remove"],
+    ]);
+    expect(panel.lines.map((line) => line.id)).toEqual(["glyph-critChance", "glyph-damagePct"]);
+    expect(panel.loose[0]!.place).toMatchObject({ enabled: false, reason: "No free socket" });
+    expect(panel.loose[0]!.fuse).toMatchObject({
+      enabled: false,
+      reason: "Needs another loose glyph of the same trait and level",
+    });
+    expect(panel.loose[0]!.reroll.enabled).toBe(false);
+  });
+
+  it("R-23.41: Fuse and Reroll name their ink, and the wallet shows the ink held", () => {
+    const profile = gearProfile([bow()], { glyphs: [glyph(1), glyph(2)], ink: 10 });
+    const view = buildArmoryView(state({ profile, selectedUid: 1 }));
+    const row = view.card!.glyphs!.loose[0]!;
+    expect(row.fuse).toMatchObject({ enabled: true, amountText: "4 Ink" });
+    expect(row.reroll).toMatchObject({ enabled: true, amountText: "6 Ink" });
+    expect(view.ink).toBe("10");
+    const ui = render(view, NO_ACTIONS);
+    expect(ui.byId("armory-ink")).toBeDefined();
+  });
+
+  it("R-23.40, R-23.41: the glyph buttons call back with the glyph and the weapon", () => {
+    const onSocketGlyph = vi.fn();
+    const onFuseGlyph = vi.fn();
+    const onRerollGlyph = vi.fn();
+    const profile = gearProfile([bow()], { glyphs: [glyph(1), glyph(2)], ink: 10 });
+    const ui = render(buildArmoryView(state({ profile, selectedUid: 1 })), {
+      ...NO_ACTIONS,
+      onSocketGlyph,
+      onFuseGlyph,
+      onRerollGlyph,
+    });
+    (ui.byId("armory-glyph-1-place").props["onClick"] as () => void)();
+    (ui.byId("armory-glyph-2-fuse").props["onClick"] as () => void)();
+    (ui.byId("armory-glyph-1-reroll").props["onClick"] as () => void)();
+    expect(onSocketGlyph).toHaveBeenCalledWith(1, 1);
+    expect(onFuseGlyph).toHaveBeenCalledWith(2);
+    expect(onRerollGlyph).toHaveBeenCalledWith(1);
   });
 });
 

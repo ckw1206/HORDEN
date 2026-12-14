@@ -30,6 +30,8 @@ function inventory(item: GearItemView): InventoryReadModel {
     mendingSigils: 0,
     wardenSeals: 0,
     hardenedSeals: 0,
+    glyphs: [],
+    ink: 0,
   };
 }
 

@@ -25,6 +25,7 @@ import v16Fixture from "@/services/save/__fixtures__/profile_v1_6.json";
 import v17Fixture from "@/services/save/__fixtures__/profile_v1_7.json";
 import v18Fixture from "@/services/save/__fixtures__/profile_v1_8.json";
 import v19Fixture from "@/services/save/__fixtures__/profile_v1_9.json";
+import v110Fixture from "@/services/save/__fixtures__/profile_v1_10.json";
 
 export { freshIndexedDb } from "../storage/db-env";
 export { clone, deepFreeze, makeProfile, makeResult } from "../meta/fixtures";
@@ -65,16 +66,22 @@ export const V18_ENVELOPE = v18Fixture as unknown as Record<string, unknown>;
 /** The `1.8` profile payload. */
 export const V18_PAYLOAD = (v18Fixture as unknown as { payload: ProfileDoc }).payload;
 
-/** The current build's profile fixture (`1.9`): the 1.8 one with the two seal counts (R-23.37). */
+/** The `1.9` profile fixture: the 1.8 one with the two seal counts (R-23.37); the chain's input for the 1.9 → 1.10 step. */
 export const V19_ENVELOPE = v19Fixture as unknown as Record<string, unknown>;
 
-/** The current build's profile payload (`1.9`). */
+/** The `1.9` profile payload. */
 export const V19_PAYLOAD = (v19Fixture as unknown as { payload: ProfileDoc }).payload;
+
+/** The current build's profile fixture (`1.10`): the 1.9 one with the glyph list, its next uid and ink (R-23.40, R-23.41). */
+export const V110_ENVELOPE = v110Fixture as unknown as Record<string, unknown>;
+
+/** The current build's profile payload (`1.10`). */
+export const V110_PAYLOAD = (v110Fixture as unknown as { payload: ProfileDoc }).payload;
 export const V13_PAYLOAD = V13_ENVELOPE["payload"] as ProfileDoc;
 
 /** The golden current-version envelope EXACTLY as the fixture holds it (byte-stable text for byte-identity asserts). */
 export function goldenText(): string {
-  return JSON.stringify(V19_ENVELOPE);
+  return JSON.stringify(V110_ENVELOPE);
 }
 
 export interface PlantOptions {
@@ -97,7 +104,7 @@ export function envelopeText(payload: unknown, over: PlantOptions = {}): string 
       statistics: "1.0",
       progress: "1.0",
       achievements: "1.0",
-      inventory: "1.3",
+      inventory: "1.4",
       skillTrees: "1.1",
     },
     contentVersion: over.contentVersion ?? "c7a1f0e2",
