@@ -516,7 +516,7 @@ Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE
 | `hit_area` | impact/ | impactPlate_medium_000, impactPlate_medium_001, impactPlate_medium_002 |
 | `hit_ultimate` | impact/ | impactMetal_heavy_000, impactMetal_heavy_001, impactMetal_heavy_002 |
 | `player_hurt` | impact/ | impactSoft_heavy_000, impactSoft_heavy_001, impactSoft_heavy_002 |
-| `player_stun` | impact/ | impactBell_heavy_002, played 0.70 to 0.75 times speed (no other cue plays it, so a stun never sounds like an ultimate, D-698) |
+| `player_stun` | impact/ | impactBell_heavy_002, played 0.70 to 0.75 times speed (no other cue plays it, so a stun never sounds like an ultimate, D-700) |
 | `enemy_death` | impact/ | impactSoft_medium_000, impactSoft_medium_001, impactSoft_medium_002 |
 | `boss_telegraph` | impact/ | impactBell_heavy_000, impactBell_heavy_001 |
 | `boss_impact` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002 |
@@ -551,7 +551,7 @@ Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE
 | `hit_arrow` | synth | arrow_thunk: a low-passed noise knock over a falling low tone |
 | `cast_fire` | synth | fire_whoosh: noise through a rising band-pass, peaking within 50 ms |
 | `hit_fire` | synth | fire_crackle: a light crackle of noise pops over warmer low noise |
-| `cast_frost` | synth | frost_cast: an airy rising band-passed noise under two rising high sine glints (the glass files are the essence pickup's, D-698) |
+| `cast_frost` | synth | frost_cast: an airy rising band-passed noise under two rising high sine glints (the glass files are the essence pickup's, D-700) |
 | `hit_frost` | synth | frost_shatter: a high noise burst, three ringing partials and a fast crackle |
 | `cast_shock` | synth | shock_zap: a falling square buzz, a falling saw and a crackle |
 | `hit_shock` | synth | shock_crackle: a short dense crackle over band-passed noise |

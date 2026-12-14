@@ -3622,7 +3622,7 @@
 - **Screens:** the results screen lists the seals a run paid once Keep progress banks it; the Camp summary reads the forced difficulty while the Proving Grounds is chosen.
 - **Reversal:** revert the commits. A `1.9` save cannot be read by a `1.8` build (F4), so a reversal ships a `1.9` build that ignores the seal counts.
 
-## D-698: A sound pass: measured levels, a slash and frost cast of their own, a card-deal sound
+## D-700: A sound pass: measured levels, a slash and frost cast of their own, a card-deal sound
 
 - **Date:** 2026-12-14. **Source:** owner request (Kyle): fine-tune the hero's attack and skill sounds, the sound of the level-up cards appearing, and any other sound that needs it. **Amends:** R-31.14 (gains, files, the new `card_deal` row), R-31.17's recipes, `09` §9.3. The id is provisional: it takes the next free number when the branch ships.
 - **Method:** still not by ear. Every cue file and synth render was measured (the loudest 100 ms, K-weighted as in ITU-R BS.1770) and placed at the default sliders (SFX 0.8, music 0.6, the bus trims), so cues can be compared on one scale. Targets: a basic attack's cast about −21 dB and its hit about −19 to −21 dB, an ultimate's cast above every basic, the card deal clearly above the level-up stinger and below a menu confirm.
