@@ -47,7 +47,7 @@ speed was measured in the game's loader (`tests/unit/render/scene/character-mode
 re-measures it on every run). The scripts were throw-away Blender and Python files kept
 outside the repository; the archive was extracted into a fresh empty directory outside it.
 
-## The Mage (D-700)
+## The Mage (D-702)
 
 Made for this repository from the owner's character sheet: the mesh with Hunyuan3D 2.1 and its
 texture with UltraTex and FLUX.2 Klein, both run on the owner's own machine; rigged by

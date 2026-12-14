@@ -35,7 +35,7 @@ once before the combined PR.
 
 1. **Texture-free toon + rim:** characters, horde enemies and environment props use texture-free toon shading with a Fresnel
    rim light, driven by vertex colours, palette colours and shading bands. Image textures are reserved for VFX
-   (flipbooks, noise masks, decals). Exception (D-700): the Mage keeps one base-colour texture. Keep terrain and horde enemies muted and lower in saturation so heroes and HDR
+   (flipbooks, noise masks, decals). Exception (D-702): the Mage keeps one base-colour texture. Keep terrain and horde enemies muted and lower in saturation so heroes and HDR
    3-stop VFX stay readable.
 2. **Horde-scale rendering:** `InstancedMesh` is the default for horde enemies, repeated props and clutter. Use
    `BatchedMesh` only when profiling shows it cuts draw calls across distinct geometries. All enemy blob shadows go through

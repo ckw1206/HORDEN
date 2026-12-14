@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the Warrior and Archer models (docs/design/23-model-standard.md section 8). The Mage is
-# built by mage_sheet.py and mage_staff.py (D-700).
+# built by mage_sheet.py and mage_staff.py (D-702).
 # usage: tools/models/build.sh <Base Characters [Standard] dir> <Outfits [Standard] dir> <UAL1_Standard.glb> <Medieval Weapons dir> [preview dir]
 # The weapons pack (Quaternius Medieval Weapons, CC0) is the folder that holds FBX/. Needs Blender 5.x (BLENDER=/path/to/Blender to override the macOS default). The three CC0 packs
 # are downloaded from quaternius.com and unzipped by hand; nothing here fetches them.
