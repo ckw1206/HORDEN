@@ -427,7 +427,7 @@ An elite is not only bigger. Each (elite, base) pair has one **skill** (`src/con
 | Pounce 飛躍猛擊 | Flitfiend | leap | 3.5-8 | 0.7 | 5.5 m, lands on the marked spot | 0.45 × damage, 2.2 m circle | circle at the landing |
 | Shoulder Charge 肩鋒猛衝 | Obsidian Brute | dash | 5-12 | 0.9 | 9 m line | 0.65 × damage, 2.4 m wide | line |
 | Backstep 後躍拉開 | Bogcaster | hop | 0-5 | 0.3 | 6.5 m away | none | thin line behind |
-| Thunder Stomp 雷霆踏擊 | Thunderhorn | leap | 4-10 | 0.8 | 7 m, lands on the marked spot | 0.6 × damage, 4 m circle | circle at the landing |
+| Thunder Stomp 雷霆踏擊 | Thunderhorn | leap | 4-10 | 0.6 | 7 m, lands on the marked spot | 0.6 × damage, 4 m circle | circle at the landing |
 
 A skill winds up for its whole telegraph (the aim tracks the player through the first half and holds through the second, as a boss move does), moves through its active window, then recovers; a stun or a freeze drops it. Between skills the elite fights as its base does. The state machine rides the elite's hashed AI record (`behaviourMemory` = `phase × 10⁷ + readyTick`; fuse, active and recovery timers) and is driven from `EnemyAttackSystem`.
 

@@ -63,6 +63,14 @@ describe("defense run", () => {
     expect(sim.defense!.boltSeq).toBeGreaterThan(0);
   });
 
+  it("keeps her pulse and starfall still with no monster to hit, so she casts nothing", () => {
+    const sim = boot(14);
+    run(sim, DEFENSE.prepS * 60 - 10);
+    expect(enemiesAlive(sim.world)).toBe(0);
+    expect(sim.defense!.pulseSeq).toBe(0);
+    expect(sim.defense!.starfallSeq).toBe(0);
+  });
+
   it("is deterministic: one seed and one input give one state hash", () => {
     const a = boot(21);
     const b = boot(21);

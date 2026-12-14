@@ -1,7 +1,7 @@
 /**
  * `ui/shell/top-bar` — the hub's top bar (`08` §4.1, §16.1; UI v3 §5.2): the wordmark, the Q and E
  * keycaps flanking one button per tab with the active one marked, the language menu (C17) and the
- * Essence and gold chips (`08` §16.4), each led by a glyph tile and showing the figure alone (the word is read by a screen reader only). The language button closes the bar. It is drawn on every hub tab;
+ * Essence and gold chips (`08` §16.4), each led by a glyph tile and showing the figure alone (the word is read by a screen reader only); hovering or focusing a chip shows a tooltip saying what the currency is for. The language button closes the bar. It is drawn on every hub tab;
  * `Q`/`E` cycle the same tabs from the keyboard. The tab strip scrolls sideways when the labels
  * do not fit (a larger UI scale) and keeps the active tab in view; a label never wraps or clips.
  */
@@ -81,19 +81,47 @@ export function TopBar({
       </nav>
       <InputPrompt action="tabNext" testId="tab-key-next" hidden />
       <span className="hz-topbar-spacer" />
-      <p className="hz-chip hz-essence" data-testid="hub-essence">
+      <p
+        className="hz-chip hz-essence hz-chip-hint"
+        data-testid="hub-essence"
+        tabIndex={0}
+        aria-describedby="hub-essence-tip"
+      >
         <span className="hz-chip-tile" data-kind="essence">
           <Glyph name="essence" size={14} />
         </span>
         {formatNumber(essenceBalance, locale)}
         <span className="hz-visually-hidden"> {strings.essence}</span>
+        <span
+          id="hub-essence-tip"
+          role="tooltip"
+          className="hz-tooltip"
+          data-side="bottom"
+          data-align="end"
+        >
+          {strings.essenceHint}
+        </span>
       </p>
-      <p className="hz-chip hz-gold" data-testid="hub-gold">
+      <p
+        className="hz-chip hz-gold hz-chip-hint"
+        data-testid="hub-gold"
+        tabIndex={0}
+        aria-describedby="hub-gold-tip"
+      >
         <span className="hz-chip-tile" data-kind="gold">
           <Glyph name="coins" size={14} />
         </span>
         {formatNumber(goldBalance, locale)}
         <span className="hz-visually-hidden"> {strings.gold}</span>
+        <span
+          id="hub-gold-tip"
+          role="tooltip"
+          className="hz-tooltip"
+          data-side="bottom"
+          data-align="end"
+        >
+          {strings.goldHint}
+        </span>
       </p>
       {onLocale === undefined ? null : (
         <LocaleMenu locale={locale} onChange={onLocale} testId="hub-locale" />
