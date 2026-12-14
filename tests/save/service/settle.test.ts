@@ -13,6 +13,7 @@ import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, quarantineList, readRecord } from "@/services/save/storage";
 import type { GameEvent } from "@/core/events";
 import {
+  V110_PAYLOAD,
   V14_PAYLOAD,
   freshIndexedDb,
   goldenText,
@@ -63,7 +64,7 @@ describe("settleRun — a real settle", () => {
     expect(spy.putsTo("profile")).toBe(1);
     expect(spy.putsTo("profile_backup")).toBe(1);
     // The event is the value applySettle BUILT — deep-equal, tick sentinel included (§11.1; 05).
-    const expected = applySettle(V14_PAYLOAD, RESULT);
+    const expected = applySettle(V110_PAYLOAD, RESULT);
     expect(expected.event).not.toBeNull();
     expect(committed).toHaveLength(1);
     expect(committed[0]).toStrictEqual(expected.event);

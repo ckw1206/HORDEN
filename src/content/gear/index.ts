@@ -88,7 +88,19 @@ export {
   LODESTONE_PULL_SPEED_MPS,
   SIGIL_FINAL_BOSS_CHANCE,
   SIGIL_GUARDIAN_CHANCE,
+  GLYPH_LEVEL_MAX,
+  GLYPH_BP_PER_LEVEL,
+  GLYPH_SUB_BP,
+  GLYPH_TRAIT_CAP_BP,
+  GLYPH_SOCKETS_BASE,
+  GLYPHS_PER_BOSS,
+  GLYPH_CAPACITY,
+  GLYPH_FUSE_INK,
+  GLYPH_REROLL_INK,
+  GLYPH_DISSOLVE_INK,
+  GEAR_SALVAGE_INK,
 } from "./constants";
+export { GLYPH_TRAITS, glyphSocketsOf, isGlyphTrait } from "./glyphs";
 export { AFFIXES, IMPLICIT_STAT } from "./affixes";
 export { BASE_ITEMS } from "./bases";
 export { MATERIALS, MATERIAL_IDS } from "./materials";
@@ -98,6 +110,7 @@ export {
   awakenSealCost,
   baseItemById,
   entryModeOf,
+  glyphStatEntries,
   implicitKey,
   isChanceStat,
   itemBudgetBp,
@@ -122,6 +135,7 @@ export type {
   GearLevelled,
   GearRoll,
   GearStat,
+  GlyphRoll,
   MaterialDef,
   MaterialId,
 } from "./types";

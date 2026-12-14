@@ -9,6 +9,7 @@ import { fnv1a64Hex } from "@/services/save/integrity";
 import { migrate_1_3_to_1_4 } from "@/services/save/migrations/step-1_3_to_1_4";
 import { migrate_1_6_to_1_7 } from "@/services/save/migrations/step-1_6_to_1_7";
 import { migrate_1_8_to_1_9 } from "@/services/save/migrations/step-1_8_to_1_9";
+import { migrate_1_9_to_1_10 } from "@/services/save/migrations/step-1_9_to_1_10";
 import {
   migrate_character_1_3_to_1_4,
   migrate_settings_1_3_to_1_4,
@@ -95,9 +96,9 @@ describe("migrate_1_3_to_1_4 (12 §16.2)", () => {
     );
   });
 
-  it("the output validates clean once the 1.6 → 1.7 and 1.8 → 1.9 steps add the upgrade-risk fields and seal counts", () => {
-    const out = migrate_1_8_to_1_9(
-      migrate_1_6_to_1_7(migrate_1_3_to_1_4(oldSave())),
+  it("the output validates clean once the 1.6 → 1.7, 1.8 → 1.9 and 1.9 → 1.10 steps add the upgrade-risk fields, seal counts and glyph fields", () => {
+    const out = migrate_1_9_to_1_10(
+      migrate_1_8_to_1_9(migrate_1_6_to_1_7(migrate_1_3_to_1_4(oldSave()))),
     ) as unknown as Env;
     expect(validateProfileDoc(out.payload).status).toBe("ok");
   });

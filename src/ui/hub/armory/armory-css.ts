@@ -2,7 +2,8 @@
  * `ui/hub/armory/armory-css` — the Armory tab's rules (`08` §16.2), read from the `--hz-*`
  * properties; no colour literal. Rarity colours are the `--hz-rarity-*` tokens (`R-24.7`), used
  * as swatches and borders: the rarity word beside each is what carries the meaning. The window,
- * buttons, tags, toast and confirm dialog come from the kit (`WINDOW_CSS`).
+ * buttons, tags, toast and confirm dialog come from the kit (`WINDOW_CSS`). A glyph row reuses the
+ * card's line and action rules; the ink chip's swatch is the ink token itself (`R-23.41`).
  */
 
 export const ARMORY_CSS = `
@@ -15,6 +16,7 @@ export const ARMORY_CSS = `
 .hz-v2 .hz-armory-chip i{display:inline-block;width:14px;height:14px;background:var(--hz-coin);border:2px solid var(--hz-ink);border-radius:50%}
 .hz-v2 .hz-armory-chip[data-shape="diamond"] i{background:var(--hz-accent);border:0;border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .hz-v2 .hz-armory-chip[data-shape="round"] i{background:var(--hz-hp)}
+.hz-v2 .hz-armory-chip[data-shape="ink"] i{background:var(--hz-ink);border-radius:50% 50% 50% 0}
 .hz-v2 .hz-armory-body{display:grid;grid-template-columns:minmax(0,330fr) minmax(0,426fr) minmax(0,386fr);gap:var(--hz-space-4);width:100%;max-width:1280px;margin:0 auto;align-items:start}
 .hz-v2 .hz-armory-label{font:600 var(--hz-fs-11)/1.2 var(--hz-font-ui);letter-spacing:.12em;color:var(--hz-ink-soft,var(--hz-ink));opacity:.8}
 .hz-v2 .hz-armory-filter{display:flex;flex-direction:column;gap:3px}
@@ -85,6 +87,12 @@ export const ARMORY_CSS = `
 .hz-v2 .hz-armory-action{display:flex;flex-direction:column;gap:2px}
 .hz-v2 .hz-armory-reason{font-size:var(--hz-fs-13)}
 .hz-v2 .hz-armory-amount{font-size:var(--hz-fs-11);letter-spacing:0;text-transform:none}
+.hz-v2 .hz-armory-glyphs{display:flex;flex-direction:column;gap:var(--hz-space-2);margin:0;padding:0;list-style:none}
+.hz-v2 .hz-armory-glyphs[data-scroll="true"]{max-height:24em;overflow:auto}
+.hz-v2 .hz-armory-glyph{display:flex;flex-direction:column;gap:2px;padding:var(--hz-space-2);background:var(--hz-cream);border:2px solid var(--hz-ink)}
+.hz-v2 .hz-armory-glyph-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--hz-space-1);margin-top:var(--hz-space-1)}
+.hz-v2 .hz-armory-glyph-actions .hz-btn{white-space:normal;min-height:44px}
 .hz-v2 .hz-armory-notice{display:flex;justify-content:center;min-height:44px;margin-top:var(--hz-space-3)}
-@media (max-width:1100px){.hz-v2 .hz-armory-body{grid-template-columns:1fr}}
+@media (max-width:1100px){.hz-v2 .hz-armory-chip[data-shape="ink"] i{background:var(--hz-ink);border-radius:50% 50% 50% 0}
+.hz-v2 .hz-armory-body{grid-template-columns:1fr}}
 `;

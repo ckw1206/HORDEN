@@ -145,6 +145,43 @@ describe("awakening through the port (R-23.35)", () => {
   });
 });
 
+describe("glyphs through the port (R-23.40, R-23.41)", () => {
+  const bow = itemRecord(3, { baseId: "windthread_longbow" });
+  const glyph = (uid: number, over = {}) => ({
+    uid,
+    trait: "damagePct" as const,
+    level: 1,
+    sub: "critChance" as const,
+    rerolls: 0,
+    socketedIn: null,
+    ...over,
+  });
+
+  it("R-23.40: socketGlyph publishes the glyph in its weapon; a non-weapon is NOT_ALLOWED", async () => {
+    const r = rig(gearDoc([bow, itemRecord(4)], { glyphs: [glyph(1)] }));
+    expect(await r.port.socketGlyph(1, 3)).toEqual({ ok: true });
+    const published = r.changed.mock.calls[0]![0];
+    expect(published.inventory.glyphs).toEqual([
+      { uid: 1, trait: "damagePct", level: 1, sub: "critChance", socketedIn: 3 },
+    ]);
+    const gloves = rig(gearDoc([bow, itemRecord(4)], { glyphs: [glyph(1)] }));
+    expect(await gloves.port.socketGlyph(1, 4)).toEqual({ ok: false, reason: "NOT_ALLOWED" });
+    expect(await gloves.port.socketGlyph(9, 3)).toEqual({ ok: false, reason: "NOT_FOUND" });
+    expect(gloves.changed).not.toHaveBeenCalled();
+  });
+
+  it("R-23.41: fuse and reroll spend ink; short of it they are INSUFFICIENT_MATERIALS", async () => {
+    const r = rig(gearDoc([bow], { glyphs: [glyph(1), glyph(2)], ink: 10 }));
+    expect(await r.port.fuseGlyph(1)).toEqual({ ok: true });
+    expect(r.changed.mock.calls[0]![0].inventory).toMatchObject({ ink: 6 });
+    expect(await r.port.rerollGlyph(1)).toEqual({ ok: true });
+    expect(r.changed.mock.calls[1]![0].inventory).toMatchObject({ ink: 0 });
+    expect(await r.port.rerollGlyph(1)).toEqual({ ok: false, reason: "INSUFFICIENT_MATERIALS" });
+    const top = rig(gearDoc([bow], { glyphs: [glyph(1, { level: 5 })], ink: 99 }));
+    expect(await top.port.fuseGlyph(1)).toEqual({ ok: false, reason: "MAX_LEVEL" });
+  });
+});
+
 describe("refusals change nothing (R-23.1, R-23.6, R-23.7)", () => {
   it("R-18.15: every operation is refused with RUN_LIVE before reaching the save", async () => {
     const r = rig(gearDoc(sampleItems(), { gold: 1000, shards: 100 }), { live: true });

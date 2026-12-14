@@ -6,7 +6,7 @@
 import { toProfileReadModel } from "@/app/hub";
 import type { ProfileReadModel } from "@/core/contracts";
 import { defaultProfile } from "@/services/save/defaults";
-import type { ItemRecord, ProfileDoc } from "@/services/save";
+import type { GlyphRecord, ItemRecord, ProfileDoc } from "@/services/save";
 
 export function itemRecord(uid: number, over: Partial<ItemRecord> = {}): ItemRecord {
   return {
@@ -31,6 +31,8 @@ export interface GearDocOptions {
   readonly sigils?: number;
   readonly wardenSeals?: number;
   readonly hardenedSeals?: number;
+  readonly glyphs?: GlyphRecord[];
+  readonly ink?: number;
   readonly equipped?: ProfileDoc["inventory"]["equipped"];
 }
 
@@ -50,6 +52,9 @@ export function gearDoc(items: ItemRecord[], over: GearDocOptions = {}): Profile
       mendingSigils: over.sigils ?? 0,
       wardenSeals: over.wardenSeals ?? 0,
       hardenedSeals: over.hardenedSeals ?? 0,
+      nextGlyphUid: (over.glyphs ?? []).reduce((max, g) => Math.max(max, g.uid + 1), 1),
+      glyphs: over.glyphs ?? [],
+      ink: over.ink ?? 0,
     },
   };
 }
