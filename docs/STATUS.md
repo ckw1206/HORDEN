@@ -80,4 +80,4 @@ Decision IDs: D-603 is reserved for the merge-settings write-up. The next free d
 - Prove scope-based CI with three probe dispatches (D-596); set `timeout-minutes` to 1.5× the measured unit job.
 - Two GitHub runs from 2026-11-11 on `tmp/tape-x64-record` (43098022129, 43098022116) stay queued and cannot be cancelled (HTTP 403).
 - The session's token cannot read branch protection or change repo settings (HTTP 403); those need the owner.
-- Carried over: area-effect glow audit; nobody has listened to the attack or forge sounds; engine-mover allocation flake.
+- Carried over: area-effect glow audit; nobody has listened to the attack or forge sounds (D-698 set their levels by measurement, not by ear); engine-mover allocation flake.

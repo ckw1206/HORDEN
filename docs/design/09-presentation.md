@@ -466,7 +466,7 @@ AudioContext
   └ MasterGain (master slider; 0 when muted)
       └ Compressor as limiter (R-31.4)
           ├ sfx   (SFX slider)            — hits, casts, deaths, pickups, locomotion
-          ├ ui    (SFX slider × trim)     — menu sounds, upgrade chosen
+          ├ ui    (SFX slider × trim)     — menu sounds, level-up card deal, upgrade chosen
           └ music (music slider × trim)   — stingers
 ```
 
@@ -494,7 +494,8 @@ AudioContext
 | `EssenceBanked` | `essence_pickup` (streak) | sfx | the award position |
 | `LootDropped` | `loot_drop` | sfx | the drop |
 | `LootCollected`, `GoldMerged` | `loot_pickup` | sfx | centred |
-| `LevelUpOffered`, `AbilityEvolved` | `stinger_level_up` | music | centred |
+| `LevelUpOffered` | `stinger_level_up` and `card_deal` (the deal is on the UI bus, so it sounds with the music slider down) | music, ui | centred |
+| `AbilityEvolved` | `stinger_level_up` | music | centred |
 | `UpgradeApplied` | `upgrade_chosen` | ui | centred |
 | `RunEnded` victory / failure | `stinger_victory` / `stinger_defeat` | music | centred |
 | (drawn player: `stunned` turns true; `R-30.8`) | `player_stun` | sfx | centred |
@@ -515,42 +516,42 @@ Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE
 | `hit_area` | impact/ | impactPlate_medium_000, impactPlate_medium_001, impactPlate_medium_002 |
 | `hit_ultimate` | impact/ | impactMetal_heavy_000, impactMetal_heavy_001, impactMetal_heavy_002 |
 | `player_hurt` | impact/ | impactSoft_heavy_000, impactSoft_heavy_001, impactSoft_heavy_002 |
-| `player_stun` | impact/ | impactBell_heavy_002 (the bell of `cast_ultimate`, played 0.70 to 0.75 times speed) |
+| `player_stun` | impact/ | impactBell_heavy_002, played 0.70 to 0.75 times speed (no other cue plays it, so a stun never sounds like an ultimate, D-698) |
 | `enemy_death` | impact/ | impactSoft_medium_000, impactSoft_medium_001, impactSoft_medium_002 |
 | `boss_telegraph` | impact/ | impactBell_heavy_000, impactBell_heavy_001 |
 | `boss_impact` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002 |
 | `cast_projectile` | rpg/ | drawKnife2, drawKnife3, clothBelt |
 | `cast_area` | impact/ | impactWood_medium_000, impactWood_medium_001, impactWood_medium_002 |
 | `cast_support` | ui/ | confirmation_003, confirmation_004 |
-| `cast_ultimate` | impact/ | impactMetal_heavy_003, impactMetal_heavy_004, impactBell_heavy_002 |
+| `cast_ultimate` | impact/ | impactMetal_heavy_003, impactMetal_heavy_004 |
 | `dash` | rpg/ | cloth1, cloth2, cloth3 |
-| `jump` | rpg/ | cloth4, clothBelt2 |
-| `land` | rpg/ | dropLeather, handleSmallLeather, handleSmallLeather2 |
+| `jump` | rpg/ | clothBelt2 |
+| `land` | rpg/ | dropLeather |
 | `step` | impact/ | footstep_grass_000, footstep_grass_001, footstep_grass_002, footstep_grass_003, footstep_grass_004 |
 | `xp_pickup` | ui/ | pluck_001, pluck_002 |
 | `essence_pickup` | ui/ | glass_001, glass_002, glass_003 |
 | `loot_drop` | ui/ | drop_001, drop_002, drop_003 |
-| `loot_pickup` | rpg/ | handleCoins, handleCoins2 |
+| `loot_pickup` | rpg/ | handleCoins |
 | `upgrade_chosen` | ui/ | confirmation_001, confirmation_002 |
-| `ui_hover` | ui/ | tick_001, tick_002, tick_004 |
+| `ui_hover` | ui/ | tick_001, tick_002 |
 | `ui_click` | ui/ | click_001, click_002, click_003 |
 | `ui_confirm` | ui/ | confirmation_001, confirmation_002 |
 | `ui_back` | ui/ | back_001, back_002 |
-| `ui_tab` | ui/ | select_001, select_002, select_003 |
+| `ui_tab` | ui/ | select_001, select_002 |
 | `ui_error` | ui/ | error_001, error_002 |
 | `stinger_level_up` | jingle/ | jingles_PIZZI07, jingles_PIZZI03 |
 | `stinger_victory` | jingle/ | jingles_STEEL07, jingles_STEEL02 |
 | `stinger_defeat` | jingle/ | jingles_SAX07 |
 | `stinger_boss_defeated` | jingle/ | jingles_STEEL01, jingles_STEEL14 |
-| `cast_slash` | rpg/ | knifeSlice, knifeSlice2, drawKnife1 |
+| `cast_slash` | synth | slash_swish: band-passed noise falling fast from high to low over a low-passed air layer, peaking within 15 ms |
 | `hit_slash` | impact/ | impactMetal_light_000, impactMetal_light_001, impactMetal_light_002 |
 | `cast_heavy` | synth | heavy_thump: a falling sub-bass thump with a low-passed noise click |
 | `hit_slam` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002, impactPunch_heavy_000, impactPunch_heavy_001, impactPunch_heavy_002 |
-| `cast_bow` | synth | bow_twang: a short plucked string with a band-passed noise snap |
+| `cast_bow` | synth | bow_twang: a short plucked string with a band-passed noise snap and a low wooden body tone |
 | `hit_arrow` | synth | arrow_thunk: a low-passed noise knock over a falling low tone |
-| `cast_fire` | synth | fire_whoosh: noise through a rising band-pass |
-| `hit_fire` | synth | fire_crackle: a crackle of noise pops over low noise |
-| `cast_frost` | ui/ | glass_001, glass_002, glass_003 |
+| `cast_fire` | synth | fire_whoosh: noise through a rising band-pass, peaking within 50 ms |
+| `hit_fire` | synth | fire_crackle: a light crackle of noise pops over warmer low noise |
+| `cast_frost` | synth | frost_cast: an airy rising band-passed noise under two rising high sine glints (the glass files are the essence pickup's, D-698) |
 | `hit_frost` | synth | frost_shatter: a high noise burst, three ringing partials and a fast crackle |
 | `cast_shock` | synth | shock_zap: a falling square buzz, a falling saw and a crackle |
 | `hit_shock` | synth | shock_crackle: a short dense crackle over band-passed noise |
@@ -558,10 +559,11 @@ Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE
 | `hit_earth` | impact/ | impactWood_medium_000, impactWood_medium_001, impactWood_medium_002 |
 | `cast_poison` | synth | poison_bubble: three rising sine blips |
 | `hit_poison` | synth | poison_splat: a low-passed noise splat over a falling low tone |
-| `cast_shadow` | synth | shadow_swell: two detuned low tones and resonant noise, played backwards (a swell) |
+| `cast_shadow` | synth | shadow_swell: two detuned low tones and resonant noise, played backwards (a 0.22 s swell) |
 | `hit_shadow` | synth | shadow_hit: two detuned falling low tones and band-passed noise |
 | `hit_crit_ping` | impact/ | impactMetal_medium_000, impactMetal_medium_001, impactMetal_medium_002 (its `R-31.14` pitch range is high, so it rings over the hit's own cue) |
 | `hit_explosion` | synth | explosion: noise under a falling low-pass, a falling sub-bass tone and sparse pops |
+| `card_deal` | synth | card_deal: three paper flicks 40 ms apart, each a falling band-passed noise snap over a low tap, matching the level-up overlay's deal-in stagger; the last is a touch louder |
 | `forge_success` | synth | forge_chime: a short high anvil ping, then a rising major arpeggio (C5, E5, G5, C6) with an octave shimmer on the top note |
 | `forge_fail` | synth | forge_fizzle: two soft square notes stepping down (G4, then E4 sagging to E♭4) over a low-passed noise puff; short and light |
 | `forge_reset` | synth | forge_slide: a falling saw sweep under three square notes stepping down (G4, E♭4, C4 sagging to G3); longer and lower than the fail |

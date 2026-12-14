@@ -1,5 +1,5 @@
 /**
- * `services/audio/synth` — the procedurally made attack and forge sounds (`R-31.17`, `R-31.19`, `09` §9.3). L3.
+ * `services/audio/synth` — the procedurally made attack, card-deal and forge sounds (`R-31.17`, `R-31.19`, `09` §9.3). L3.
  *
  * A cue file that starts with `synth:` is not fetched: the loader renders it here, once, at
  * preload, into a 16-bit mono WAV that the mixer decodes like any other file, so the mixer and
@@ -70,25 +70,28 @@ interface Recipe {
 }
 
 const tone = (shape: Tone["shape"], f0: number, f1: number, gain: number, attack: number, decay: number, delay = 0): Tone => ({ kind: "tone", shape, f0, f1, gain, attack, decay, delay }); // prettier-ignore
-const noise = (filter: Noise["filter"], f0: number, f1: number, q: number, gain: number, attack: number, decay: number): Noise => ({ kind: "noise", filter, f0, f1, q, gain, attack, decay }); // prettier-ignore
+const noise = (filter: Noise["filter"], f0: number, f1: number, q: number, gain: number, attack: number, decay: number, delay = 0): Noise => ({ kind: "noise", filter, f0, f1, q, gain, attack, decay, delay }); // prettier-ignore
 const crackle = (rate: number, pop: number, gain: number, attack: number, decay: number): Crackle => ({ kind: "crackle", rate, pop, gain, attack, decay }); // prettier-ignore
 const pluck = (f0: number, damping: number, gain: number): Pluck => ({ kind: "pluck", f0, damping, gain, attack: 0.0005, decay: 1 }); // prettier-ignore
 
 /** The recipes, by name; the cue table (`R-31.14`) names `synth:<name>_a` and `synth:<name>_b`. */
 // prettier-ignore
 const RECIPES: Readonly<Record<string, Recipe>> = {
+  slash_swish: { seconds: 0.16, layers: [noise("band", 3800, 900, 1.6, 1, 0.012, 0.04), noise("low", 1200, 400, 0.7, 0.4, 0.01, 0.05)] },
+  frost_cast: { seconds: 0.2, layers: [noise("band", 2500, 6000, 2.5, 0.6, 0.015, 0.05), tone("sine", 1568, 2093, 0.35, 0.002, 0.06), tone("sine", 2349, 3136, 0.25, 0.002, 0.05, 0.02)] },
+  card_deal: { seconds: 0.22, layers: [noise("band", 3200, 1800, 1.4, 0.8, 0.001, 0.012, 0.05), tone("sine", 260, 180, 0.35, 0.001, 0.015, 0.05), noise("band", 3200, 1800, 1.4, 0.8, 0.001, 0.012, 0.09), tone("sine", 260, 180, 0.35, 0.001, 0.015, 0.09), noise("band", 3200, 1800, 1.4, 1, 0.001, 0.012, 0.13), tone("sine", 260, 180, 0.45, 0.001, 0.015, 0.13)] },
   heavy_thump: { seconds: 0.18, layers: [tone("sine", 60, 42, 1, 0.004, 0.07), noise("low", 900, 150, 0.7, 0.5, 0.001, 0.02)] },
-  bow_twang: { seconds: 0.12, layers: [pluck(196, 0.996, 1), noise("band", 2500, 1200, 1.5, 0.25, 0.001, 0.02)] },
+  bow_twang: { seconds: 0.12, layers: [pluck(196, 0.996, 1), noise("band", 2500, 1200, 1.5, 0.15, 0.001, 0.02), tone("sine", 150, 110, 0.4, 0.001, 0.03)] },
   arrow_thunk: { seconds: 0.1, layers: [noise("low", 2500, 400, 0.8, 0.8, 0.0005, 0.015), tone("sine", 180, 90, 0.7, 0.001, 0.03)] },
-  fire_whoosh: { seconds: 0.3, layers: [noise("band", 300, 2200, 2, 1, 0.2, 0.08), noise("low", 400, 400, 0.7, 0.3, 0.15, 0.1)] },
-  fire_crackle: { seconds: 0.25, layers: [crackle(120, 0.004, 1, 0.001, 0.12), noise("low", 800, 300, 0.7, 0.35, 0.002, 0.08)] },
+  fire_whoosh: { seconds: 0.22, layers: [noise("band", 300, 2200, 2, 1, 0.05, 0.08), noise("low", 400, 400, 0.7, 0.3, 0.04, 0.1)] },
+  fire_crackle: { seconds: 0.25, layers: [crackle(120, 0.004, 0.45, 0.001, 0.12), noise("low", 800, 300, 0.7, 0.7, 0.002, 0.08)] },
   frost_shatter: { seconds: 0.25, layers: [noise("band", 5000, 3000, 1, 0.7, 0.0005, 0.03), tone("sine", 2637, 2637, 0.4, 0.0005, 0.06), tone("sine", 3520, 3520, 0.3, 0.0005, 0.05), tone("sine", 4699, 4699, 0.25, 0.0005, 0.04), crackle(200, 0.002, 0.4, 0.0005, 0.06)] },
   shock_zap: { seconds: 0.2, layers: [tone("square", 110, 70, 0.5, 0.002, 0.08), tone("saw", 880, 220, 0.3, 0.001, 0.05), crackle(300, 0.002, 0.5, 0.001, 0.08)] },
   shock_crackle: { seconds: 0.1, layers: [crackle(600, 0.0015, 1, 0.0005, 0.04), noise("band", 3500, 2500, 1, 0.4, 0.0005, 0.02)] },
   earth_rumble: { seconds: 0.3, layers: [noise("low", 220, 90, 0.8, 1, 0.03, 0.12), tone("sine", 48, 38, 0.6, 0.01, 0.1)] },
   poison_bubble: { seconds: 0.25, layers: [tone("sine", 320, 640, 0.6, 0.002, 0.03), tone("sine", 380, 760, 0.5, 0.002, 0.03, 0.07), tone("sine", 300, 600, 0.55, 0.002, 0.03, 0.14)] },
   poison_splat: { seconds: 0.15, layers: [noise("low", 1500, 250, 1.2, 1, 0.001, 0.03), tone("sine", 140, 70, 0.5, 0.001, 0.04)] },
-  shadow_swell: { seconds: 0.35, reverse: true, layers: [noise("band", 600, 200, 3, 0.8, 0.002, 0.1), tone("sine", 110, 55, 0.5, 0.002, 0.12), tone("sine", 116, 58, 0.4, 0.002, 0.12)] },
+  shadow_swell: { seconds: 0.22, reverse: true, layers: [noise("band", 600, 200, 3, 0.8, 0.002, 0.1), tone("sine", 110, 55, 0.5, 0.002, 0.12), tone("sine", 116, 58, 0.4, 0.002, 0.12)] },
   shadow_hit: { seconds: 0.2, layers: [tone("sine", 90, 45, 0.7, 0.002, 0.06), tone("sine", 95, 47, 0.5, 0.002, 0.06), noise("band", 400, 150, 2, 0.5, 0.001, 0.05)] },
   explosion: { seconds: 0.6, layers: [noise("low", 2400, 120, 0.7, 1, 0.003, 0.18), tone("sine", 55, 30, 0.7, 0.005, 0.15), crackle(60, 0.01, 0.3, 0.003, 0.2)] },
   forge_chime: { seconds: 0.6, layers: [tone("sine", 2093, 2093, 0.35, 0.001, 0.04), tone("sine", 523, 523, 0.6, 0.003, 0.1), tone("sine", 659, 659, 0.6, 0.003, 0.1, 0.07), tone("sine", 784, 784, 0.6, 0.003, 0.12, 0.14), tone("sine", 1047, 1047, 0.7, 0.003, 0.18, 0.21), tone("sine", 2094, 2094, 0.2, 0.003, 0.15, 0.21)] },
