@@ -1330,7 +1330,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545), the `1.4 → 1.5` keystone id step (D-549), the `1.5 → 1.6` step that drops the retired D2 (D-576) and the `1.6 → 1.7` upgrade-risk step (D-577), the `1.7 → 1.8` awakening step (D-695), the `1.8 → 1.9` seals step (D-696), the `1.9 → 1.10` glyphs step (D-698), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545), the `1.4 → 1.5` keystone id step (D-549), the `1.5 → 1.6` step that drops the retired D2 (D-576) and the `1.6 → 1.7` upgrade-risk step (D-577), the `1.7 → 1.8` awakening step (D-695), the `1.8 → 1.9` seals step (D-696), the `1.9 → 1.10` glyphs step (D-699), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
@@ -1407,7 +1407,7 @@ ships one step per kind:
 | `1.6 → 1.7` (built) | D-577 | adds upgrade risk to D9: every item in `items` and `quarantined` gains `attempts`, set to its `upgradeLevel` (every attempt before `1.7` succeeded; 0 when the level is not a count), and `broken: false`; the inventory gains `mendingSigils: 0`; `domainSchemas.inventory` becomes `"1.1"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
 | `1.7 → 1.8` (built) | D-695 | adds awakening to D9: every item in `items` and `quarantined` gains `awakening: 0` (no item could awaken before `1.8`, and every stored level is within the ★0 cap); `domainSchemas.inventory` becomes `"1.2"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
 | `1.8 → 1.9` (built) | D-696 | adds seals to D9: the inventory gains `wardenSeals: 0` and `hardenedSeals: 0`; `domainSchemas.inventory` becomes `"1.3"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
-| `1.9 → 1.10` (built) | D-698 | adds glyphs to D9: the inventory gains `nextGlyphUid: 1`, `glyphs: []` and `ink: 0`; `domainSchemas.inventory` becomes `"1.4"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
+| `1.9 → 1.10` (built) | D-699 | adds glyphs to D9: the inventory gains `nextGlyphUid: 1`, `glyphs: []` and `ink: 0`; `domainSchemas.inventory` becomes `"1.4"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
 
 - **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
   `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.

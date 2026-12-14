@@ -280,6 +280,11 @@ The creatures' procedural jointed models (Maren, Wren, Bram; §5) are now only t
 fallback when a class's `.glb` fails to load; the player lane of each class draws that class's
 human model.
 
+**Solenne (D-698).** The vigil's goddess is one rigged file, `public/assets/models/goddess/solenne.glb`
+(`tools/models/goddess.py`): the hero skeleton and twelve clips, at most `MODEL_GODDESS_TRIANGLES_MAX`
+triangles, loaded with the `goddess` role. Her dais and fallback orb are still built in code
+(`render/models/recipes/goddess`).
+
 ### 8.1 Rigged enemies: the horde (`R-27.17` to `R-27.19`, D-553)
 
 A horde draws up to `MAX_ENEMIES_ALIVE` of one kind at once, so §8's per-entity `SkinnedMesh` and

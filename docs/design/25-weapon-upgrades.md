@@ -30,7 +30,7 @@ Armory: the card shows the stars (★☆☆) beside the level, an Awaken button 
 - The Proving Grounds: a challenge preset appended to the list (Brutal and Shy Gems, Essence and gold ×1.5), always played on Hard. Its seal fields and forced difficulty sit outside the challenge's hashed vector, so only its own runs carry a new vector.
 - Save: a `1.8 → 1.9` step adds both counts at 0. The Armory shows both counts beside the gold and names a seal shortfall on the Awaken button; the results screen lists the seals a run paid once it is banked.
 
-## Slice 3 — Glyphs (印文), built (R-23.40–R-23.42, D-698)
+## Slice 3 — Glyphs (印文), built (R-23.40–R-23.42, D-699)
 
 - Weapons only. A weapon has 1 + awakening glyph sockets.
 - A glyph is a small trait module: one main trait at level 1..5 and one random sub-trait. Each boss beaten on Normal or Hard drops one at the settle; glyphs are fused (two of one trait and level make the next level) or rerolled (the sub-trait) with ink (墨水), which salvage returns and which loose glyphs past 40 dissolve into.
