@@ -1,11 +1,11 @@
 /**
  * `render/effects/skill-mage-fire` — the Mage's two fire projectiles (`23` §6.1): Ember Mote and
- * Cinder Bolt. L4, three.js.
+ * Blaze Pillar (`cinder_bolt`). L4, three.js.
  *
  * Ember Mote: a hot flame-bud core inside a flickering teardrop shell, a swarm of embers
  * spiralling off it, and on a hit a baked flame puff, a burst of embers and a scorch speck.
- * Cinder Bolt: a dark rock core with lava cracks inside a smoke-and-ember trail, and on a hit a
- * baked smoke plume, sparks and a scorch ring. Every layer goes through the
+ * Blaze Pillar (D-709): a fast, white-hot column of flame with embers racing through it, and on a
+ * hit a rising flame flare, sparks and a scorch ring. Every layer goes through the
  * Fire ramp and a premultiplied blend: the dark parts occlude, so the fire reads on bright ground.
  */
 
@@ -55,22 +55,26 @@ void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*3.,vS.x*9.))
  vec3 rgb=uRim*disc*.4*life+ramp3(.5+.5*glow)*glow*1.2;
  gl_FragColor=vec4(rgb,disc*.6*life);}`;
 
-/** Cinder Bolt's body: a dark lava-cracked core in a smoke trail with embers racing through it. */
-const BOLT_FRAGMENT = /* glsl */ `${BODY_FRAME}
-void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;float rc=length(vec2(p.x*.55,p.y));
- float disc=1.-smoothstep(.78,1.,rc);float rimBand=smoothstep(.55,.8,rc)*disc;
- float sa=uTime*5.+vS.x*6.;vec2 cp=vec2(p.x*cos(sa)-p.y*sin(sa)*.6,p.x*sin(sa)*.6+p.y*cos(sa));
- vec2 vv=voronoiEdge(cp*2.4+vS.x*5.);float crack=1.-smoothstep(0.,.2,vv.y);
- float lava=crack*(1.-smoothstep(.7,1.,rc));
- float along=clamp(-x/tail,0.,1.);float wid=mix(.9,2.0,along);
- float n=fbm(vec3(x*.45+uTime*3.,p.y*.9,uTime*.7+vS.x));
- float sm=clamp(1.-abs(p.y)/(wid*(.5+.8*n)),0.,1.)*(1.-along)*step(x,0.);
- float em=smoothstep(.68,.92,fbm(vec3(x*1.4+uTime*9.,p.y*2.5,3.+vS.x)))*sm;
- float halo=pow(max(1.-rc/1.5,0.),2.);float sd=softDepth(vZ,.5);
- float tip=pow(max(1.-length(vec2(p.x-1.1,p.y*1.4)),0.),1.5);
- vec3 core=mix(ramp3(.12)*.45,uRim*.5,rimBand)+ramp3(.75)*lava*2.2+ramp3(1.)*tip*1.6;
- vec3 rgb=uRim*sm*.55+ramp3(.5+.45*em)*em*1.8+core*disc+ramp3(.75)*halo*.5;
- gl_FragColor=vec4(rgb*sd,clamp(sm*.7+disc,0.,1.)*sd);}`;
+/**
+ * Blaze Pillar's body (D-709): a roaring column of flame, white-hot along its axis, its edge torn by
+ * noise scrolling back from a rounded head, embers racing through it and a dark rim so it reads on
+ * bright ground. The flame-bud of Ember Mote, stretched into a jet.
+ */
+const PILLAR_FRAGMENT = /* glsl */ `${BODY_FRAME}
+void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float t=uTime+vS.x*10.;float x=p.x;
+ float along=clamp(-x/tail,0.,1.);
+ float w=x>0.?sqrt(max(1.-x*x,0.)):pow(max(1.-along,0.),.35)*(1.+.3*along);
+ float n=fbm(vec3(x*.35+t*9.,p.y*1.6,t*1.7));
+ float inside=clamp(1.-abs(p.y)/max(w*(.65+.6*n),1e-3),0.,1.)*step(x,1.);
+ float cov=smoothstep(.04,.3,inside);
+ float hot=inside*(1.-.55*along);
+ float core=exp(-p.y*p.y*9.)*(1.-smoothstep(.2,1.,along))*cov;
+ float em=smoothstep(.7,.92,fbm(vec3(x*1.2+t*12.,p.y*3.,5.+vS.x)))*cov;
+ float rimBand=cov*(1.-smoothstep(.25,.55,inside));
+ float sd=softDepth(vZ,.5);
+ vec3 rgb=ramp3(clamp(.15+.85*hot,0.,1.))*cov*(1.-.6*rimBand)+uRim*rimBand*.45+ramp3(1.)*core*1.4
+  +ramp3(.8)*em*1.2;
+ gl_FragColor=vec4(rgb*sd,clamp(cov*(.95-.5*hot)+rimBand*.4,0.,1.)*sd);}`;
 
 /**
  * The Mage fire bolts' puff: saturated orange flame under dark curling smoke. `vA.z` flags a smoke-only
@@ -268,26 +272,26 @@ export const emberMoteBuilder: SkillBuilder = {
     }),
 };
 
-/** Cinder Bolt (`23` §6.1): dark lava-cracked core, smoke-and-ember trail, smoke plume, scorch ring. */
+/** Blaze Pillar (`23` §6.1, D-709): a fast flame column, ember spray, a rising flame flare and a scorch ring. */
 export const cinderBoltBuilder: SkillBuilder = {
   skillId: "cinder_bolt",
   build: (env) =>
     boltFx(env, {
-      length: 4.6,
-      width: 1.2,
-      head: 0.86,
-      r0: 0.34,
-      fragment: BOLT_FRAGMENT,
-      motion: [2.6, 1.5, 0.8, 0.7],
-      size: [0.2, 0.03, 5, 0.34],
+      length: 6.4,
+      width: 1.3,
+      head: 0.9,
+      r0: 0.4,
+      fragment: PILLAR_FRAGMENT,
+      motion: [2.6, 1.5, 0.8, 0.6],
+      size: [0.22, 0.04, 5, 0.32],
       trailKeep: 5,
-      pathTrailS: 0.04,
+      pathTrailS: 0.03,
       moteLook: [0.1, 1.8, 0, 1],
-      burstCount: 10,
+      burstCount: 12,
       burstMotion: [7, 9, 1.2, 0.55],
       burstSize: [0.28, 0.05, 0, 0.5],
       plume: EMBER_PLUME_FRAGMENT,
-      plumeSize: [0.8, 1.2, 2.2, 0.5],
+      plumeSize: [0.8, 1.4, 2.8, 1.2],
       plumeUniforms: { uRowSmoke: { value: SMOKE_ROW }, uRowFlame: { value: FLAME_ROW } },
       groundFragment: SCORCH_RING_FRAGMENT,
       groundRadius: 0.9,

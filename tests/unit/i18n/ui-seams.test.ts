@@ -212,19 +212,19 @@ describe("hud seams (08 §6.2, §6.5)", () => {
 
   it("localizes the ability bar, its monogram and the ultimate", () => {
     const cinder = ABILITY_DEFS.find((def) => def.id === "cinder_bolt");
-    expect(cinder?.nameZhHant).toBe("餘燼飛彈");
-    expect(abilityName("cinder_bolt", ZH)).toBe("餘燼飛彈");
+    expect(cinder?.nameZhHant).toBe("烈焰火柱");
+    expect(abilityName("cinder_bolt", ZH)).toBe("烈焰火柱");
     expect(abilityName("cinder_bolt")).toBe(cinder?.name);
     expect(abilityName("no_such_ability", ZH)).toBe("no_such_ability");
     const rows = [
       { slotIndex: 0, abilityId: "cinder_bolt", level: 2, cooldownLeft: 0, cooldownMax: 1 },
     ];
     expect(buildAbilityBarView(rows, 4, ZH)[0]).toMatchObject({
-      name: "餘燼飛彈",
-      monogram: "餘燼",
+      name: "烈焰火柱",
+      monogram: "烈焰",
     });
     const ultimate = { abilityId: "cinder_bolt", cooldownLeft: 0, cooldownMax: 10, ready: true };
-    expect(buildUltimateView(ultimate, ZH).name).toBe("餘燼飛彈");
+    expect(buildUltimateView(ultimate, ZH).name).toBe("烈焰火柱");
     expect(buildUltimateView(ultimate).name).toBe(cinder?.name);
   });
 });

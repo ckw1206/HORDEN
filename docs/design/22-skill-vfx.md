@@ -57,7 +57,7 @@ the linger lasts the zone's or buff's sim lifetime.
 | 9 | `quickening_gale` | Archer | wind | `orbit_ribbons` | a gust ring blowing out to 6 m, a sixteen-streak spiral updraft to 3.2 m, twelve swirls flung to 4.5 m and a hot core at chest height, 0.5 s (R-25.11) | — | — | eight mint ribbons orbit the player at two heights over dark under-strokes that keep them legible on grass, a faint ground ring, and a gust pulse ring every second, sim (the buff) |
 | 10 | `dash` (Archer) | Archer | wind | `afterimage` | dust kick at the start, 0.10 s | three fading silhouettes along the path | — | — |
 | 11 | `ember_mote` | Mage | fire | `ember_orb` | small orange orb pops from the hand, 0.08 s | slow homing orb with a curling flicker trail | tiny ember pop, 0.15 s | — |
-| 12 | `cinder_bolt` | Mage | fire | `smoke_bolt` | hand flare, 0.10 s | fast fire bolt with a dense grey smoke trail | fire burst with scattered embers, 0.30 s | — |
+| 12 | `cinder_bolt` | Mage | fire | `smoke_bolt` | hand flare, 0.10 s | Blaze Pillar (D-709): a fast column of flame jetted at the target | rising flame flare with scattered embers, 0.30 s | — |
 | 13 | `frost_shard` | Mage | water | `spin_shard` | crystal grows at the hand, 0.15 s | spinning ice shard | shard shatters into fragments, 0.30 s | — |
 | 14 | `voltaic_arc` | Mage | lightning | `chain_beam` | hand spark, 0.08 s | jagged arc segments between chain targets, each lit one frame then fading 0.12 s, staggered | blue-white flash on each target, 0.10 s | — |
 | 15 | `flame_nova` | Mage | fire | `fire_ring` | flame drawn inward to the player, 0.20 s | fire ring expands along the ground to the radius, 0.30 s | flicker on each target, 0.15 s | heat-shimmer ring, 0.4 s |

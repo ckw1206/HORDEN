@@ -3713,3 +3713,11 @@
 - **Relay:** `turn-credentials` is deployed with `--no-verify-jwt` and verifies the caller itself against Supabase Auth, forwarding the caller's `apikey`. The platform's own check reads only legacy tokens, so with the newer signing keys it refused every player before the function ran.
 - **Friend codes:** `social_profiles.code_changed_at` starts at `'epoch'` (migration 0009), so the once-a-day limit counts from the last change and a player's first change is free. A refused change says "once a day" instead of the generic "too many tries".
 - **Reversal:** revert the commit; migration 0009 needs no undo (the limit still applies after the first change).
+
+## D-709: Cinder Bolt becomes Blaze Pillar, a flame column jetted at the target
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): redesign 餘燼飛彈 into a 火柱 that jets quickly at the target monster, with effects that match the other fire skills, a new name and the floraphonic fireball whoosh.
+- **Decision:** `cinder_bolt` keeps its id (saves, hashes and the evolution recipe refer to it) and is renamed Blaze Pillar, 烈焰火柱. Its layered effect (`skill-mage-fire`) is a long white-hot flame column with racing embers in place of the dark lava rock in smoke, with the same five layers and draw calls (R-25.7); its hit is a taller rising flame flare with sparks and a scorch ring. Its icon is redrawn as a flame jet. The Chinese font subset gains 柱.
+- **Sound:** its cast plays its own cue, `cast_fire_pillar` (`custom/fire-pillar.ogg`, the owner's `floraphonic-fireball-whoosh-5-179129.mp3`), through R-31.18's override table; its hit keeps `hit_fire`. The file is trimmed so the whoosh starts on the cast and its swell lands about 0.4 s in, while the column is in flight, then fades out by 1.42 s. Its gain is set as D-700 measured, at `cast_fire`'s level.
+- **Balance:** unchanged. A faster flight was tried and rejected: at 20, 24 and 30 m/s (30 with `lifetimeS` 1.0) the no-build Easy bot won 7 of 40, under R-11.25's floor of 10, as D-651 found for Ember Mote. So the column reads fast in its look (a 6.4 m streak) while the sim keeps 14 m/s, and no seed pins or hashes move.
+- **Reversal:** revert the commit.

@@ -13,8 +13,8 @@ D-705); `git log --follow <file>` gives each one's Kenney name.
 | `ui/`     | Kenney Interface Sounds | 1.0     | <https://kenney.nl/assets/interface-sounds> |
 | `jingle/` | Kenney Music Jingles    | —       | <https://kenney.nl/assets/music-jingles>    |
 
-`custom/` holds seven sounds the owner picked and supplied on 2026-12-14, trimmed and
-level-matched for the game (D-705, D-706). Four of the original names follow Pixabay's download
+`custom/` holds eight sounds the owner picked and supplied on 2026-12-14, trimmed and
+level-matched for the game (D-705, D-706, D-709). Five of the original names follow Pixabay's download
 pattern; the licence of each is as the owner obtained it and is not recorded here. The original
 names were:
 
@@ -27,6 +27,7 @@ names were:
 | `custom/land.ogg`             | `freesound_community-land2-43790.mp3`           |
 | `custom/ember-fireball-1.ogg` | `fireball_1.mp3` (source not stated)            |
 | `custom/ember-fireball-2.ogg` | `fireball_2.mp3` (source not stated)            |
+| `custom/fire-pillar.ogg`      | `floraphonic-fireball-whoosh-5-179129.mp3`      |
 
 Which file plays for which cue: `src/services/audio/cues.ts` and `docs/design/09-presentation.md` §9.3.
 
