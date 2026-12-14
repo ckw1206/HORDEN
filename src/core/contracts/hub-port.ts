@@ -93,7 +93,10 @@ export interface GearItemView {
   };
 }
 
-/** One owned glyph as the Armory shows it (`R-23.40`); `trait` and `sub` are stat keys. */
+/**
+ * One owned glyph as the Armory shows it (`R-23.40`); `sub` is a stat key and `trait` a stat key or
+ * a signature trait id (`R-23.43`).
+ */
 export interface GlyphView {
   readonly uid: number;
   readonly trait: string;
@@ -122,6 +125,8 @@ export interface InventoryReadModel {
   readonly glyphs: readonly GlyphView[];
   /** `R-23.41` — ink held. */
   readonly ink: number;
+  /** `R-23.43` — weapon base id → Normal or Hard victories with it equipped. */
+  readonly mastery: Readonly<Record<string, number>>;
 }
 
 /** `R-23.24` — what one upgrade attempt did. */

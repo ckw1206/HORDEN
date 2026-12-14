@@ -554,6 +554,7 @@ const BASE_PROFILE: ProfileDoc = {
       { uid: 1, trait: "damagePct", level: 2, sub: "critChance", rerolls: 0, socketedIn: 3 },
     ],
     ink: 5,
+    mastery: { windthread_longbow: 7 },
     quarantined: [],
   },
   skillTrees: {
@@ -704,6 +705,11 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ["inventory.glyphs[0].rerolls", (d) => (d.inventory.glyphs[0]!.rerolls += 1)],
       ["inventory.glyphs[0].socketedIn", (d) => (d.inventory.glyphs[0]!.socketedIn = null)],
       ["inventory.ink", (d) => (d.inventory.ink += 1)],
+      ["inventory.mastery (new base)", (d) => (d.inventory.mastery["emberwood_staff"] = 1)],
+      [
+        "inventory.mastery.windthread_longbow",
+        (d) => (d.inventory.mastery["windthread_longbow"]! += 1),
+      ],
       [
         "inventory.quarantined (new item)",
         (d) => d.inventory.quarantined.push(structuredClone(d.inventory.items[0]!)),
@@ -731,10 +737,10 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ],
       ["lastSettledRunId", (d) => (d.lastSettledRunId += 1)],
     ];
-    // 51: the progress/stages row covers 3 paths (new map key + the two D5
-    // leaves of `12-save.md`) the inventory rows 26 (§16.1) and the skillTrees rows 6 (§16.1). SettingsDoc (3) and
+    // 53: the progress/stages row covers 3 paths (new map key + the two D5
+    // leaves of `12-save.md`) the inventory rows 28 (§16.1) and the skillTrees rows 6 (§16.1). SettingsDoc (3) and
     // CharacterDoc (4) are flat records whose every declared field has its own mutator.
-    expect(mutators).toHaveLength(51);
+    expect(mutators).toHaveLength(53);
     enumeration(BASE_PROFILE, "ProfileDoc", mutators);
   });
 
@@ -767,7 +773,7 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         '"statistics":{"totalEssenceEarned":199340,"bestRunScore":41220,"bestSurvivalTimeS":2183,' +
         '"totalPlaytimeS":183420,"creaturesUnlocked":2,"stagesCompleted":47,"bossesDefeated":12,' +
         '"totalKills":841203,"totalRuns":391},"unlocks":{"ownedCreatureIds":["aquafin","emberling"]},' +
-        '"inventory":{"quarantined":[],"ink":5,"glyphs":[{"socketedIn":3,"rerolls":0,"sub":"critChance","level":2,"trait":"damagePct","uid":1}],"nextGlyphUid":2,"hardenedSeals":0,"wardenSeals":0,"mendingSigils":1,"materials":{"aether_core":2,"ember_shard":20},' +
+        '"inventory":{"quarantined":[],"mastery":{"windthread_longbow":7},"ink":5,"glyphs":[{"socketedIn":3,"rerolls":0,"sub":"critChance","level":2,"trait":"damagePct","uid":1}],"nextGlyphUid":2,"hardenedSeals":0,"wardenSeals":0,"mendingSigils":1,"materials":{"aether_core":2,"ember_shard":20},' +
         '"equipped":{"warrior":{},"mage":{},"archer":{"weapon":3}},' +
         '"items":[{"awakening":0,"broken":false,"attempts":2,"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +
         '"affixes":[{"q":0.9,"affixId":"honed"}],"upgradeLevel":2,"rarity":"rare",' +

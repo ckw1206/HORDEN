@@ -110,6 +110,7 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
       socketedIn: glyph.socketedIn,
     })),
     ink: inv.ink,
+    mastery: { ...inv.mastery },
   };
 }
 
@@ -159,6 +160,7 @@ const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false
   "not-a-weapon": "NOT_ALLOWED",
   "no-free-socket": "NOT_ALLOWED",
   "glyphs-full": "NOT_ALLOWED",
+  "wrong-base": "NOT_ALLOWED",
   "max-glyph-level": "MAX_LEVEL",
   "no-fuse-partner": "NOT_ALLOWED",
   "no-ink": "INSUFFICIENT_MATERIALS",

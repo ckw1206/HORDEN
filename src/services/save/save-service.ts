@@ -2485,13 +2485,13 @@ function withoutRetiredDomains(schemas: Readonly<Record<string, string>>): Recor
   );
 }
 
-/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` since the 1.1 → 1.2 step, skillTrees `"1.1"` since the 1.3 → 1.4 step, inventory `"1.4"` since the 1.9 → 1.10 step). */
+/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` since the 1.1 → 1.2 step, skillTrees `"1.1"` since the 1.3 → 1.4 step, inventory `"1.5"` since the 1.10 → 1.11 step). */
 const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   currency: "1.1",
   unlocks: "1.1",
   statistics: "1.0",
   progress: "1.0",
   achievements: "1.0",
-  inventory: "1.4",
+  inventory: "1.5",
   skillTrees: "1.1",
 };

@@ -100,7 +100,7 @@ describe("a 1.9 save, through the real service (12 §16.2)", () => {
     freshIndexedDb();
   });
 
-  it("R-23.40: loads at 1.10 with no glyphs and the seals kept, writes back once, and reloads as a fixed point", async () => {
+  it("R-23.40: loads at the current version with no glyphs and the seals kept, writes back once, and reloads as a fixed point", async () => {
     await plant("profile", SAVE_LOCAL_KEY, envelopeText(save19().payload, { saveVersion: "1.9" }));
     const spy = installWriteSpy();
     try {
@@ -121,8 +121,8 @@ describe("a 1.9 save, through the real service (12 §16.2)", () => {
       (await readRaw("profile", SAVE_LOCAL_KEY)) as string,
     );
     if (!stored.ok) throw new Error("the written record must parse");
-    expect(stored.envelope.saveVersion).toBe("1.10");
-    expect(stored.envelope.domainSchemas?.["inventory"]).toBe("1.4");
+    expect(stored.envelope.saveVersion).toBe("1.11");
+    expect(stored.envelope.domainSchemas?.["inventory"]).toBe("1.5");
     const first = (await quietService().load()).doc;
     const again = await quietService().load();
     expect(again.load.class).toBe("loaded");

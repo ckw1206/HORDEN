@@ -146,6 +146,10 @@ export const ARMORY_CATALOG = defineCatalog(
     toastGlyphUnsocketed: "Took a {trait} glyph out of {name}",
     toastGlyphFused: "Fused a {trait} glyph to Lv {level}",
     toastGlyphRerolled: "The {trait} glyph's sub-trait is now {sub}",
+    glyphWrongBase: "Fits only the {name}",
+    masteryHead: "Mastery · rank {rank} of {ranks} · {victories} victories",
+    masteryNext: "At {victories} victories: a Lv {level} {trait} glyph",
+    masteryDone: "Mastery complete",
   },
   {
     heading: "軍械庫",
@@ -279,6 +283,10 @@ export const ARMORY_CATALOG = defineCatalog(
     toastGlyphUnsocketed: "已從{name}取下{trait}印文",
     toastGlyphFused: "{trait}印文已合成到等級 {level}",
     toastGlyphRerolled: "{trait}印文的次屬性改為{sub}",
+    glyphWrongBase: "只能裝入{name}",
+    masteryHead: "精通 · 第 {rank} / {ranks} 階 · {victories} 場勝利",
+    masteryNext: "{victories} 場勝利時：等級 {level} 的{trait}印文",
+    masteryDone: "精通已滿",
   },
 );
 

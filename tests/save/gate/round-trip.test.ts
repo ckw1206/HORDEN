@@ -40,7 +40,7 @@ import {
   SETTINGS_DECLARED,
 } from "@/services/save/validate";
 import {
-  V110_PAYLOAD,
+  V111_PAYLOAD,
   freshIndexedDb,
   goldenText,
   installWriteSpy,
@@ -57,16 +57,16 @@ import {
  * form because the point of the arm that uses it is that it is NOT computed
  * by the code under test (see that arm's header).
  */
-const GOLDEN_V110_PAYLOAD_DIGEST = "40429f670fecb8c0";
+const GOLDEN_V111_PAYLOAD_DIGEST = "fe045d5ea1835a21";
 
 /**
- * The digest of the record THIS file's settle writes (golden v1.10 + the
+ * The digest of the record THIS file's settle writes (golden v1.11 + the
  * runSeed/essenceEarned pair used below), pinned as a literal for the same
  * reason. Provenance: measured from the durable record's own
  * `integrity.value` for those exact inputs — the real pipeline's value, not a
  * hand computation.
  */
-const SETTLED_61002_PAYLOAD_DIGEST = "0c309bc57abf0a1b";
+const SETTLED_61002_PAYLOAD_DIGEST = "b4e6fdf55656dad6";
 
 describe("M8 gate — round-trip field equality (whole-record, schema-covered)", () => {
   beforeEach(() => {
@@ -153,13 +153,13 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
     // literal closes: the strings below are not computed by the code under
     // test — they are the fixture's own stored digest, and the digest this
     // exact settle puts on disk.
-    expect(fnv1a64Hex(canonicalPayload(V110_PAYLOAD))).toBe(GOLDEN_V110_PAYLOAD_DIGEST);
+    expect(fnv1a64Hex(canonicalPayload(V111_PAYLOAD))).toBe(GOLDEN_V111_PAYLOAD_DIGEST);
 
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     const planted = parseEnvelope<ProfileDoc>(await readRaw("profile", SAVE_LOCAL_KEY));
     expect(planted.ok).toBe(true);
     if (!planted.ok) return;
-    expect(planted.envelope.integrity.value).toBe(GOLDEN_V110_PAYLOAD_DIGEST);
+    expect(planted.envelope.integrity.value).toBe(GOLDEN_V111_PAYLOAD_DIGEST);
 
     const writer = quietService();
     await writer.load();
@@ -217,7 +217,7 @@ describe("M8 gate — clean load writes NOTHING (12 §6.8)", () => {
     // zero events while returning a different save than the one on disk. The
     // v1.3 golden needs no migration and no repair, so this is byte-for-byte
     // content, not a normalised comparison.
-    expect(result.doc).toStrictEqual(V110_PAYLOAD);
+    expect(result.doc).toStrictEqual(V111_PAYLOAD);
     let totalPuts = 0;
     for (const n of spy.putsByStore().values()) totalPuts += n;
     expect(totalPuts).toBe(0); // §6.8: "no write is forced" — every store, put AND add

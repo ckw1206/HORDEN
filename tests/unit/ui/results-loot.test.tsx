@@ -158,6 +158,24 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
     expect(none.map((r) => r.id)).not.toContain("loot-glyphs");
   });
 
+  it("R-23.43: the weapon's mastery follows, naming the signature glyph a new rank paid", () => {
+    const count = buildLootSettleLines({
+      ...SETTLE,
+      mastery: { baseId: "windthread_longbow", victories: 6, rankReached: null },
+    });
+    expect(count.find((r) => r.id === "loot-mastery")!.value).toBe(
+      "Windthread Longbow mastery: 6 victories",
+    );
+    const rank = buildLootSettleLines({
+      ...SETTLE,
+      mastery: { baseId: "windthread_longbow", victories: 5, rankReached: 1 },
+    });
+    expect(rank.find((r) => r.id === "loot-mastery")!.value).toBe(
+      "Windthread Longbow mastery rank 1: a Lv 1 Gale Volley glyph",
+    );
+    expect(buildLootSettleLines({ ...SETTLE }).map((r) => r.id)).not.toContain("loot-mastery");
+  });
+
   it("R-23.8: nothing to report gives no lines, and the screen lists the lines once the loot is banked", () => {
     expect(
       buildLootSettleLines({

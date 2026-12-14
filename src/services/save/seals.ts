@@ -18,6 +18,8 @@ import type { InventoryDoc } from "./types";
 export interface SealRunSetup {
   readonly difficulty: "Easy" | "Normal" | "Hard";
   readonly challengeId?: string;
+  /** R-23.43 — the base id of the weapon equipped at launch, for its mastery; absent with none. */
+  readonly weaponBaseId?: string;
 }
 
 /** Seals one run pays. */

@@ -33,6 +33,7 @@ export interface GearDocOptions {
   readonly hardenedSeals?: number;
   readonly glyphs?: GlyphRecord[];
   readonly ink?: number;
+  readonly mastery?: Record<string, number>;
   readonly equipped?: ProfileDoc["inventory"]["equipped"];
 }
 
@@ -55,6 +56,7 @@ export function gearDoc(items: ItemRecord[], over: GearDocOptions = {}): Profile
       nextGlyphUid: (over.glyphs ?? []).reduce((max, g) => Math.max(max, g.uid + 1), 1),
       glyphs: over.glyphs ?? [],
       ink: over.ink ?? 0,
+      mastery: over.mastery ?? {},
     },
   };
 }

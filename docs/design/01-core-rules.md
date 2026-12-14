@@ -2074,6 +2074,18 @@ Under these values one Ultimate's expected gold, every attempt paid in full and 
 | `GLYPH_DISSOLVE_INK` | 2 | ink per level | R-23.41 |
 | `GEAR_SALVAGE_INK` Common / Rare / Epic / Ultimate | 1 / 2 / 4 / 8 | ink | R-23.41 |
 
+**R-23.43 — Weapon mastery and signature glyphs.** *(`DECISIONS.md` D-703, `25-weapon-upgrades.md`)* The inventory keeps a *mastery* count per weapon base (精通): a settle (R-23.14) whose result is a victory on Normal or Hard adds one to the count of the weapon base equipped at launch (from the run's setup, like R-23.37's seals); Easy, a loss and a run with no weapon count nothing. When the count reaches the `k`-th value of `MASTERY_RANK_VICTORIES`, the base reaches rank `k` and the settle pays one glyph (R-23.40) of that base's *signature trait* at level `k`, taking the uid `nextGlyphUid` and its sub-trait as a dropped glyph's would be rolled from that uid (R-23.41). Each base has one signature trait (R-23.44); in a socket of a weapon of that base it gives `GLYPH_BP_PER_LEVEL × level` budget points to each of its two stats, and the sub-trait counts as R-23.40 says. A signature glyph socketed in a weapon of another base is refused, and the validator sets such a glyph loose. Signature glyphs fuse and reroll like any glyph (fusing pairs only two of the same signature and level), are held to `GLYPH_TRAIT_CAP_BP` per stat, and are never dissolved by R-23.41's overflow. Nothing here reads a gameplay stream, so no run's hash or result changes.
+
+**R-23.44 — Constants of weapon mastery.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `MASTERY_RANK_VICTORIES` | 5 / 15 / 30 / 50 / 80 | victories for ranks 1–5 | R-23.43 |
+| Signature trait, Dawnsplitter Greatsword | Daybreak Cleave (破曉斬): `critMultiplier`, `damagePct` | — | R-23.43 |
+| Signature trait, Emberwood Staff | Ember Bloom (燼火綻放): `areaDamagePct`, `skillCooldownPct` | — | R-23.43 |
+| Signature trait, Ironroot Sword & Shield | Rooted Guard (根盾不移): `damageReduction`, `maxHealthPct` | — | R-23.43 |
+| Signature trait, Windthread Longbow | Gale Volley (疾風連射): `basicAttackSpeedPct`, `critChance` | — | R-23.43 |
+
 ---
 
 ## 24. Combat feedback and drop presentation

@@ -254,3 +254,8 @@ export const GLYPH_REROLL_INK = 6;
 export const GLYPH_DISSOLVE_INK = 2;
 /** `R-23.41` — the ink salvaging an item returns, by rarity. */
 export const GEAR_SALVAGE_INK: ByRarity = { common: 1, rare: 2, epic: 4, ultimate: 8 };
+/**
+ * `R-23.43` — the Normal or Hard victories with a weapon base equipped that reach mastery rank
+ * `i + 1` (index `i`). Each rank reached pays one signature glyph at that rank's level.
+ */
+export const MASTERY_RANK_VICTORIES: readonly number[] = [5, 15, 30, 50, 80];

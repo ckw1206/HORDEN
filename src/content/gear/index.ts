@@ -99,8 +99,19 @@ export {
   GLYPH_REROLL_INK,
   GLYPH_DISSOLVE_INK,
   GEAR_SALVAGE_INK,
+  MASTERY_RANK_VICTORIES,
 } from "./constants";
-export { GLYPH_TRAITS, glyphSocketsOf, isGlyphTrait } from "./glyphs";
+export {
+  GLYPH_TRAITS,
+  glyphSocketsOf,
+  isGlyphMainTrait,
+  isGlyphTrait,
+  isSignatureTrait,
+  masteryRankOf,
+  SIGNATURE_TRAITS,
+  signatureTraitById,
+  signatureTraitOf,
+} from "./glyphs";
 export { AFFIXES, IMPLICIT_STAT } from "./affixes";
 export { BASE_ITEMS } from "./bases";
 export { MATERIALS, MATERIAL_IDS } from "./materials";
@@ -136,6 +147,9 @@ export type {
   GearRoll,
   GearStat,
   GlyphRoll,
+  GlyphTraitId,
+  SignatureTraitDef,
+  SignatureTraitId,
   MaterialDef,
   MaterialId,
 } from "./types";

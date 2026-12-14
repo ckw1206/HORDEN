@@ -77,9 +77,11 @@ import {
   GLYPH_LEVEL_MAX,
   glyphSocketsOf,
   GOLD_BALANCE_MAX,
+  isGlyphMainTrait,
   isGlyphTrait,
   levelCapOf,
   MATERIAL_STACK_MAX,
+  signatureTraitById,
 } from "@/content/gear";
 import { CLASS_IDS, GEAR_RARITIES, GEAR_SLOTS, type GearRarity } from "@/content/keys";
 import { treeByClass } from "@/content/skill-trees";
@@ -476,6 +478,7 @@ const INVENTORY_DECLARED = [
   "nextGlyphUid",
   "glyphs",
   "ink",
+  "mastery",
   "quarantined",
 ] as const;
 const GLYPH_DECLARED = ["uid", "trait", "level", "sub", "rerolls", "socketedIn"] as const;
@@ -857,6 +860,7 @@ function buildInventoryDoc(raw: Record<string, unknown>, repairs: SaveRepair[]):
     ["nextGlyphUid", nextGlyphUid],
     ["glyphs", glyphs],
     ["ink", ink],
+    ["mastery", buildMastery(raw, repairs)],
     ["quarantined", quarantined],
   ];
   collectUnknownKeys(raw, INVENTORY_DECLARED, entries);
@@ -898,7 +902,7 @@ function buildGlyphs(
     if (
       typeof trait !== "string" ||
       typeof sub !== "string" ||
-      !isGlyphTrait(trait) ||
+      !isGlyphMainTrait(trait) ||
       !isGlyphTrait(sub) ||
       trait === sub
     ) {
@@ -940,7 +944,11 @@ function buildGlyphs(
   out.forEach((glyph, i) => {
     const from = storedSocket.get(glyph.uid);
     const item = items.find((candidate) => candidate.uid === glyph.socketedIn);
-    const isWeapon = item !== undefined && baseItemById(item.baseId)?.slot === "weapon";
+    const signature = signatureTraitById(glyph.trait);
+    const isWeapon =
+      item !== undefined &&
+      baseItemById(item.baseId)?.slot === "weapon" &&
+      (signature === undefined || signature.baseId === item.baseId);
     const count = isWeapon ? (used.get(item.uid) ?? 0) : 0;
     if (isWeapon && count < glyphSocketsOf(item.awakening)) {
       used.set(item.uid, count + 1);
@@ -951,12 +959,42 @@ function buildGlyphs(
     repairs.push({
       path: `inventory.glyphs[${i}].socketedIn`,
       action: "out-of-grammar-defaulted",
-      rule: "R-23.40 (a glyph sits in a held weapon's free socket, or is loose)",
+      rule: "R-23.40, R-23.43 (a glyph sits in a free socket of a held weapon it fits, or is loose)",
       from,
       to: null,
     });
   });
   return out;
+}
+
+/**
+ * R-23.43 — the mastery map: weapon base id → victories. A key that names no weapon base is
+ * dropped; a count is clamped to an int ≥ 0.
+ */
+function buildMastery(raw: Record<string, unknown>, repairs: SaveRepair[]): Record<string, number> {
+  const mapRaw = raw["mastery"];
+  if (!isRecord(mapRaw)) {
+    repairs.push({
+      path: "inventory.mastery",
+      action: hasOwn(raw, "mastery") ? "out-of-grammar-defaulted" : "missing-field-default",
+      rule: "12-save.md §7.4; R-23.43",
+      from: mapRaw,
+      to: {},
+    });
+    return {};
+  }
+  const entries: [string, number][] = [];
+  for (const [baseId, count] of Object.entries(mapRaw)) {
+    if (baseItemById(baseId)?.slot !== "weapon") {
+      dropEntry(`inventory.mastery.${baseId}`, count, "a key is a weapon base id", repairs);
+      continue;
+    }
+    entries.push([
+      baseId,
+      repairNumericField("inventory.mastery", mapRaw, baseId, openCount("R-23.43"), repairs),
+    ]);
+  }
+  return Object.fromEntries(entries);
 }
 
 /** D9 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */

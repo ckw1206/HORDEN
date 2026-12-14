@@ -61,6 +61,7 @@ function doc43(): Record<string, unknown> {
       glyphs: [],
       ink: 0,
       quarantined: [],
+      mastery: {},
     },
     skillTrees: defaultProfile().skillTrees,
     lastSettledRunId: 2884109021,

@@ -76,6 +76,15 @@ export interface GlyphCreditReport {
   readonly dissolvedInk: number;
 }
 
+/** What one settle did to the equipped weapon's mastery (R-23.43). */
+export interface MasteryCreditReport {
+  readonly baseId: string;
+  /** Normal or Hard victories with the base, after this settle. */
+  readonly victories: number;
+  /** The rank this settle reached and paid a signature glyph for, or `null`. */
+  readonly rankReached: number | null;
+}
+
 /** What a settle credit did, for the results screen (`08` §16). */
 export interface LootCreditReport extends DiscardReport {
   /** Every ledger item, in ledger order, with its fresh uid (including any the overflow then salvaged). */
@@ -85,6 +94,8 @@ export interface LootCreditReport extends DiscardReport {
   readonly seals?: { readonly warden: number; readonly hardened: number };
   /** Glyphs the settle paid and ink from any overflow (R-23.41); absent with no run setup. */
   readonly glyphs?: GlyphCreditReport;
+  /** The run's weapon mastery (R-23.43); absent when the settle paid none. */
+  readonly mastery?: MasteryCreditReport;
 }
 
 /** Whether a credit report has anything for the results screen: items added, items salvaged, or anything discarded at a cap. */
@@ -96,7 +107,8 @@ export function lootReportHasNews(report: LootCreditReport): boolean {
     report.materialsDiscarded.ember_shard > 0 ||
     report.materialsDiscarded.aether_core > 0 ||
     (report.seals !== undefined && report.seals.warden + report.seals.hardened > 0) ||
-    (report.glyphs !== undefined && report.glyphs.found + report.glyphs.dissolvedInk > 0)
+    (report.glyphs !== undefined && report.glyphs.found + report.glyphs.dissolvedInk > 0) ||
+    report.mastery !== undefined
   );
 }
 
@@ -129,6 +141,7 @@ export type CampRefusal =
   | "no-such-glyph"
   | "not-a-weapon" // R-23.40: only a weapon has glyph sockets
   | "no-free-socket" // R-23.40
+  | "wrong-base" // R-23.43: a signature glyph fits its own weapon base only
   | "glyphs-full" // R-23.41: taking a glyph out would pass GLYPH_CAPACITY
   | "max-glyph-level" // R-23.41
   | "no-fuse-partner" // R-23.41: fusing needs a loose glyph of the same trait and level
@@ -156,6 +169,7 @@ export function cloneInventory(inv: InventoryDoc): InventoryDoc {
     equipped,
     materials: { ...inv.materials },
     glyphs: inv.glyphs.map((glyph) => ({ ...glyph })),
+    mastery: { ...inv.mastery },
     quarantined: inv.quarantined.map(cloneItem),
   };
 }

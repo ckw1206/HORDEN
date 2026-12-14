@@ -1,0 +1,81 @@
+{
+  "saveVersion": "1.11",
+  "domainSchemas": {
+    "currency": "1.1",
+    "unlocks": "1.1",
+    "statistics": "1.0",
+    "progress": "1.0",
+    "achievements": "1.0",
+    "inventory": "1.5",
+    "skillTrees": "1.1"
+  },
+  "contentVersion": "c7a1f0e2",
+  "createdAt": 1793040000000,
+  "updatedAt": 1793040000000,
+  "integrity": {
+    "algo": "fnv1a64",
+    "value": "fe045d5ea1835a21"
+  },
+  "payload": {
+    "currency": {
+      "essenceBalance": 742,
+      "goldBalance": 0
+    },
+    "unlocks": {
+      "ownedCreatureIds": ["aquafin", "emberling"]
+    },
+    "statistics": {
+      "totalRuns": 14,
+      "totalKills": 4210,
+      "bossesDefeated": 3,
+      "stagesCompleted": 0,
+      "creaturesUnlocked": 2,
+      "totalPlaytimeS": 5210.4,
+      "bestSurvivalTimeS": 612,
+      "bestRunScore": 9800,
+      "totalEssenceEarned": 3140
+    },
+    "progress": {
+      "stages": {}
+    },
+    "achievements": {},
+    "inventory": {
+      "nextItemUid": 1,
+      "items": [],
+      "equipped": {
+        "archer": {},
+        "mage": {},
+        "warrior": {}
+      },
+      "materials": {
+        "ember_shard": 0,
+        "aether_core": 0
+      },
+      "mendingSigils": 0,
+      "mastery": {},
+      "quarantined": [],
+      "wardenSeals": 0,
+      "hardenedSeals": 0,
+      "nextGlyphUid": 1,
+      "glyphs": [],
+      "ink": 0
+    },
+    "skillTrees": {
+      "byClass": {
+        "archer": {
+          "allocated": {},
+          "essenceSpent": 0
+        },
+        "mage": {
+          "allocated": {},
+          "essenceSpent": 0
+        },
+        "warrior": {
+          "allocated": {},
+          "essenceSpent": 0
+        }
+      }
+    },
+    "lastSettledRunId": 2884109021
+  }
+}

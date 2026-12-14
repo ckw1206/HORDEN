@@ -1,6 +1,6 @@
 # 25 — Weapon upgrades: awakening, seals, glyphs and mastery
 
-Status: slice 1 (awakening) built (D-695); slices 2–4 designed, not built. Rules touched: R-23.6, R-23.7, R-23.24 (amended), R-23.35, R-23.36 (new). Save: `1.7 → 1.8` (`12-save.md` §16.2).
+Status: all four slices built: awakening (D-695), seals (D-696), glyphs (D-699) and mastery (D-703). Rules: R-23.35–R-23.44. Save: `1.7 → 1.8` through `1.10 → 1.11` (`12-save.md` §16.2).
 
 ## Why
 
@@ -38,10 +38,12 @@ Armory: the card shows the stars (★☆☆) beside the level, an Awaken button 
 - Rolls use a pure uid-and-count seed like R-23.25's, so a reload never changes a roll.
 - Save: a `1.9 → 1.10` step adds the glyph list, its next uid and ink. The weapon card in the Armory lists its sockets, their lines and the loose glyphs; ink sits in the materials bar; the results screen lists the glyphs a run paid.
 
-## Slice 4 — Weapon mastery, designed
+## Slice 4 — Weapon mastery (精通), built (R-23.43, R-23.44, D-703)
 
-- Each weapon base has a mastery track that fills from victories with it equipped.
-- Milestones unlock that weapon's signature trait (one per base, authored), usable as a glyph trait on that base only.
+- Each weapon base counts the Normal and Hard victories won with it equipped. At 5, 15, 30, 50 and 80 it reaches ranks 1 to 5.
+- Each rank pays one glyph of the base's signature trait at the rank's level. A signature trait gives its points to two stats of that class and fits only that base: Daybreak Cleave (破曉斬), Ember Bloom (燼火綻放), Rooted Guard (根盾不移) and Gale Volley (疾風連射).
+- Signature glyphs fuse and reroll like the others and are never dissolved.
+- Save: a `1.10 → 1.11` step adds the mastery counts. The weapon's glyph panel shows its rank and next reward; the results screen lists the mastery count and any rank reached.
 
 ## Order and size
 

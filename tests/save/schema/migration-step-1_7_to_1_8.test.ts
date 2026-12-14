@@ -143,8 +143,8 @@ describe("a 1.7 save holding items, through the real service (12 §16.2)", () =>
       (await readRaw("profile", SAVE_LOCAL_KEY)) as string,
     );
     if (!stored.ok) throw new Error("the written record must parse");
-    expect(stored.envelope.saveVersion).toBe("1.10");
-    expect(stored.envelope.domainSchemas?.["inventory"]).toBe("1.4");
+    expect(stored.envelope.saveVersion).toBe("1.11");
+    expect(stored.envelope.domainSchemas?.["inventory"]).toBe("1.5");
     const first = (await quietService().load()).doc;
     const again = await quietService().load();
     expect(again.load.class).toBe("loaded");

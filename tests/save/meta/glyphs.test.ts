@@ -106,11 +106,14 @@ describe("R-23.40 glyph traits, sockets and stat lines", () => {
   });
 
   it("R-23.40: main 1.5 BP per level plus 1 BP sub, summed per trait and capped at 9 BP", () => {
-    const lines = glyphStatEntries([
-      { trait: "damagePct", level: 5, sub: "critChance" },
-      { trait: "damagePct", level: 5, sub: "moveSpeedPct" },
-      { trait: "critChance", level: 1, sub: "damagePct" },
-    ]);
+    const lines = glyphStatEntries(
+      [
+        { trait: "damagePct", level: 5, sub: "critChance" },
+        { trait: "damagePct", level: 5, sub: "moveSpeedPct" },
+        { trait: "critChance", level: 1, sub: "damagePct" },
+      ],
+      "windthread_longbow",
+    );
     expect(lines.map((line) => line.stat)).toEqual(["critChance", "damagePct", "moveSpeedPct"]);
     expect(lines[0]!.value).toBeCloseTo((1.5 + 1) * BP_WEIGHT.critChance, 10);
     expect(lines[1]!.value).toBeCloseTo(GLYPH_TRAIT_CAP_BP * BP_WEIGHT.damagePct, 10);
@@ -121,7 +124,7 @@ describe("R-23.40 glyph traits, sockets and stat lines", () => {
     const glyphs = [{ trait: "damagePct", level: 2, sub: "critChance" }] as const;
     const plain = itemStatEntries({ ...weapon() });
     const socketed = itemStatEntries({ ...weapon(), glyphs });
-    expect(socketed).toEqual([...plain, ...glyphStatEntries(glyphs)]);
+    expect(socketed).toEqual([...plain, ...glyphStatEntries(glyphs, "windthread_longbow")]);
     expect(itemStatEntries({ ...weapon({ broken: true }), glyphs })).toEqual([]);
     const gloves = { ...weapon({ baseId: "wildgrip_gloves" }), glyphs };
     expect(itemStatEntries(gloves)).toEqual(itemStatEntries(weapon({ baseId: "wildgrip_gloves" })));
