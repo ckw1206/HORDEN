@@ -74,7 +74,10 @@ import {
   baseItemById,
   GEAR_AFFIX_ROLL_MIN,
   GEAR_AWAKEN_MAX,
+  GLYPH_LEVEL_MAX,
+  glyphSocketsOf,
   GOLD_BALANCE_MAX,
+  isGlyphTrait,
   levelCapOf,
   MATERIAL_STACK_MAX,
 } from "@/content/gear";
@@ -94,6 +97,7 @@ import type {
   CharacterDoc,
   CurrencyDoc,
   Difficulty,
+  GlyphRecord,
   InventoryDoc,
   ItemRecord,
   ProfileDoc,
@@ -469,8 +473,12 @@ const INVENTORY_DECLARED = [
   "mendingSigils",
   "wardenSeals",
   "hardenedSeals",
+  "nextGlyphUid",
+  "glyphs",
+  "ink",
   "quarantined",
 ] as const;
+const GLYPH_DECLARED = ["uid", "trait", "level", "sub", "rerolls", "socketedIn"] as const;
 const ITEM_DECLARED = [
   "uid",
   "baseId",
@@ -809,6 +817,35 @@ function buildInventoryDoc(raw: Record<string, unknown>, repairs: SaveRepair[]):
   const wardenSeals = repairNumericField("inventory", raw, "wardenSeals", sealRule, repairs);
   const hardenedSeals = repairNumericField("inventory", raw, "hardenedSeals", sealRule, repairs);
 
+  // — glyphs, nextGlyphUid, ink: R-23.40, R-23.41 —
+  const glyphs = buildGlyphs(raw, items, repairs);
+  const nextGlyphRaw = repairNumericField(
+    "inventory",
+    raw,
+    "nextGlyphUid",
+    { int: true, min: 1, max: Number.MAX_SAFE_INTEGER, default: 1, rule: "12-save.md §16.1" },
+    repairs,
+  );
+  const highestGlyph = glyphs.reduce((max, glyph) => (glyph.uid > max ? glyph.uid : max), 0);
+  let nextGlyphUid = nextGlyphRaw;
+  if (nextGlyphUid <= highestGlyph) {
+    nextGlyphUid = highestGlyph + 1;
+    repairs.push({
+      path: "inventory.nextGlyphUid",
+      action: "derived-recomputed",
+      rule: "12-save.md §16.1 (monotone: a uid is never reused)",
+      from: nextGlyphRaw,
+      to: nextGlyphUid,
+    });
+  }
+  const ink = repairNumericField(
+    "inventory",
+    raw,
+    "ink",
+    { int: true, min: 0, max: MATERIAL_STACK_MAX, default: 0, rule: "R-23.41" },
+    repairs,
+  );
+
   const entries: [string, unknown][] = [
     ["nextItemUid", nextItemUid],
     ["items", items],
@@ -817,10 +854,109 @@ function buildInventoryDoc(raw: Record<string, unknown>, repairs: SaveRepair[]):
     ["mendingSigils", mendingSigils],
     ["wardenSeals", wardenSeals],
     ["hardenedSeals", hardenedSeals],
+    ["nextGlyphUid", nextGlyphUid],
+    ["glyphs", glyphs],
+    ["ink", ink],
     ["quarantined", quarantined],
   ];
   collectUnknownKeys(raw, INVENTORY_DECLARED, entries);
   return Object.fromEntries(entries) as unknown as InventoryDoc;
+}
+
+/**
+ * R-23.40, R-23.41 — the glyph list: an entry with no honest uid or trait is dropped; the level and
+ * the reroll count are clamped; a socket reference that names no weapon held in `items`, or one
+ * past that weapon's socket count (in uid order), is set loose. Sorted by uid, uids unique.
+ */
+function buildGlyphs(
+  raw: Record<string, unknown>,
+  items: readonly ItemRecord[],
+  repairs: SaveRepair[],
+): GlyphRecord[] {
+  const listRaw = raw["glyphs"];
+  if (!Array.isArray(listRaw)) {
+    repairs.push({
+      path: "inventory.glyphs",
+      action: hasOwn(raw, "glyphs") ? "out-of-grammar-defaulted" : "missing-field-default",
+      rule: "12-save.md §7.4; R-23.40",
+      from: listRaw,
+      to: [],
+    });
+    return [];
+  }
+  const out: GlyphRecord[] = [];
+  const storedSocket = new Map<number, unknown>();
+  listRaw.forEach((entry: unknown, i) => {
+    const path = `inventory.glyphs[${i}]`;
+    if (!isRecord(entry)) return dropEntry(path, entry, "a glyph is an object", repairs);
+    const uid = entry["uid"];
+    if (typeof uid !== "number" || !Number.isSafeInteger(uid) || uid < 1 || storedSocket.has(uid)) {
+      return dropEntry(path, entry, "uid is a unique int ≥ 1", repairs);
+    }
+    const trait = entry["trait"];
+    const sub = entry["sub"];
+    if (
+      typeof trait !== "string" ||
+      typeof sub !== "string" ||
+      !isGlyphTrait(trait) ||
+      !isGlyphTrait(sub) ||
+      trait === sub
+    ) {
+      return dropEntry(path, entry, "trait and sub are two different R-23.40 traits", repairs);
+    }
+    const level = repairNumericField(
+      path,
+      entry,
+      "level",
+      { int: true, min: 1, max: GLYPH_LEVEL_MAX, default: 1, rule: "R-23.40" },
+      repairs,
+    );
+    const rerolls = repairNumericField(path, entry, "rerolls", openCount("R-23.41"), repairs);
+    const socketRaw = entry["socketedIn"];
+    storedSocket.set(uid, socketRaw);
+    const entries: [string, unknown][] = [
+      ["uid", uid],
+      ["trait", trait],
+      ["level", level],
+      ["sub", sub],
+      ["rerolls", rerolls],
+      ["socketedIn", typeof socketRaw === "number" ? socketRaw : null],
+    ];
+    collectUnknownKeys(entry, GLYPH_DECLARED, entries);
+    out.push(Object.fromEntries(entries) as unknown as GlyphRecord);
+    return null;
+  });
+  if (out.some((glyph, i) => i > 0 && glyph.uid < (out[i - 1] as GlyphRecord).uid)) {
+    out.sort((a, b) => a.uid - b.uid);
+    repairs.push({
+      path: "inventory.glyphs",
+      action: "sorted-deduped",
+      rule: "12-save.md §16.1 (sorted by uid)",
+      from: "unsorted",
+      to: "sorted",
+    });
+  }
+  const used = new Map<number, number>();
+  out.forEach((glyph, i) => {
+    const from = storedSocket.get(glyph.uid);
+    const item = items.find((candidate) => candidate.uid === glyph.socketedIn);
+    const isWeapon = item !== undefined && baseItemById(item.baseId)?.slot === "weapon";
+    const count = isWeapon ? (used.get(item.uid) ?? 0) : 0;
+    if (isWeapon && count < glyphSocketsOf(item.awakening)) {
+      used.set(item.uid, count + 1);
+      return;
+    }
+    if (from === null) return;
+    glyph.socketedIn = null;
+    repairs.push({
+      path: `inventory.glyphs[${i}].socketedIn`,
+      action: "out-of-grammar-defaulted",
+      rule: "R-23.40 (a glyph sits in a held weapon's free socket, or is loose)",
+      from,
+      to: null,
+    });
+  });
+  return out;
 }
 
 /** D9 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */

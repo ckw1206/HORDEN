@@ -94,6 +94,9 @@ function sentinelProfile(): ProfileDoc {
       mendingSigils: 0,
       wardenSeals: 0,
       hardenedSeals: 0,
+      nextGlyphUid: 1,
+      glyphs: [],
+      ink: 0,
       quarantined: [],
     },
     skillTrees: {

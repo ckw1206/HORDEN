@@ -2054,6 +2054,26 @@ Under these values one Ultimate's expected gold, every attempt paid in full and 
 | `PROVING_GROUNDS_REWARD_MULT` | 1.5 | × | R-23.38 |
 | `PROVING_GROUNDS_HARDENED_SEALS` | 3 | seals | R-23.38 |
 
+**R-23.40 — Glyphs.** *(`DECISIONS.md` D-699, `25-weapon-upgrades.md`)* A *glyph* (印文) is owned by the profile's inventory and carries a main *trait*, a level `1..GLYPH_LEVEL_MAX` and a *sub-trait*. The traits are the R-22.5 stat keys except `elementPct`, in ascending id (`GLYPH_TRAITS`); the sub-trait is never the main trait. A weapon has `GLYPH_SOCKETS_BASE + awakening` sockets (R-23.35); no other slot has any. A glyph is loose or sits in one socket of one weapon; socketing a glyph that sits elsewhere moves it, a full weapon refuses one more, and taking one out is refused while `GLYPH_CAPACITY` loose glyphs are held. A weapon's socketed glyphs add stat lines after its affixes (R-23.4): the main trait gives `GLYPH_BP_PER_LEVEL × level` budget points and the sub-trait `GLYPH_SUB_BP`, summed per trait over the weapon's glyphs, held to `GLYPH_TRAIT_CAP_BP` per trait, and weighted by `BP_WEIGHT` in the trait's own entry mode, one line per trait in `GLYPH_TRAITS` order. A broken weapon gives no glyph lines (R-23.26). The lines join the permanent build and pass R-22.8's clamp like any gear line; they reach a run with the equipped gear at launch (R-23.15), so a replay folds them as the client did. Salvaging a weapon (R-23.7, R-23.8) sets its glyphs loose.
+
+**R-23.41 — Glyph drops, ink, fusing and rerolls.** *(`DECISIONS.md` D-699)* A settle (R-23.14) with the run's setup credits `GLYPHS_PER_BOSS` level-1 glyphs per boss in the result's `bossesDefeated` on Normal or Hard, on any outcome; Easy pays none. Each new glyph takes the uid `nextGlyphUid` (monotone) and its trait and sub-trait from one SplitMix64 stream seeded with `(uid × 2^20 + 0) XOR 2^62`: the trait is a uniform pick over `GLYPH_TRAITS`, then the sub-trait a uniform pick over the others. When loose glyphs then exceed `GLYPH_CAPACITY`, the excess is *dissolved* — lowest level first, then highest uid — each returning `GLYPH_DISSOLVE_INK × level` ink. *Ink* (墨水) is an inventory count `0..MATERIAL_STACK_MAX` (excess discarded); salvaging an item also returns `GEAR_SALVAGE_INK` by its rarity, and is not added to `spent`. *Fusing* a glyph below `GLYPH_LEVEL_MAX` consumes the lowest-uid other loose glyph of the same trait and level and raises the glyph one level, keeping its sub-trait and socket, for `GLYPH_FUSE_INK` by level. *Rerolling* a glyph's sub-trait costs `GLYPH_REROLL_INK`; the new sub-trait is a uniform pick over the traits other than its main and its current sub, from the stream seeded with `(uid × 2^20 + rerolls + 1) XOR 2^62`, and `rerolls` then rises by one. A shortfall, a missing partner or a glyph at the top level is refused with no change. Nothing here reads a gameplay stream, so no run's hash or result changes.
+
+**R-23.42 — Constants of the glyph rules.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `GLYPH_LEVEL_MAX` | 5 | levels | R-23.40 |
+| `GLYPH_BP_PER_LEVEL` | 1.5 | BP per level | R-23.40 |
+| `GLYPH_SUB_BP` | 1 | BP | R-23.40 |
+| `GLYPH_TRAIT_CAP_BP` | 9 | BP per trait per weapon | R-23.40 |
+| `GLYPH_SOCKETS_BASE` | 1 | sockets | R-23.40 |
+| `GLYPHS_PER_BOSS` | 1 | glyphs | R-23.41 |
+| `GLYPH_CAPACITY` | 40 | loose glyphs | R-23.41 |
+| `GLYPH_FUSE_INK` Lv 1→2 / 2→3 / 3→4 / 4→5 | 4 / 8 / 16 / 32 | ink | R-23.41 |
+| `GLYPH_REROLL_INK` | 6 | ink | R-23.41 |
+| `GLYPH_DISSOLVE_INK` | 2 | ink per level | R-23.41 |
+| `GEAR_SALVAGE_INK` Common / Rare / Epic / Ultimate | 1 / 2 / 4 / 8 | ink | R-23.41 |
+
 ---
 
 ## 24. Combat feedback and drop presentation
@@ -2289,7 +2309,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 
 **R-27.4 — Poses.** Every model standard-conformant for a character defines the poses `idle`, `walk`, `attack`, `cast`, `hit` and `death`. A glTF model carries one clip per pose (`idle`, `move`, `attack`, `cast`, `hit`, `death`; `09` §11.3's `move` is the walk pose); a player class plays all six (R-27.9 to R-27.14). A procedural jointed model drives `idle`, `walk` and `hit` (R-27.3); `attack`, `cast` and `death` are labelled "not in this phase" until the render snapshot carries a per-entity action state, and are not faked (a player class's glTF model plays them from the events the renderer already receives, R-27.13, R-27.14).
 
-**R-27.5 — Budgets.** A procedural jointed recipe has at most `MODEL_PROC_PARTS_MAX` parts and at most six joints; its triangles stay inside its lane's `09` §11.3 row and the enemy-lane bound (`09` §11.11 rule 8). A glTF model has at most `MODEL_BONES_ENEMY_MAX` bones (a regular enemy) or `MODEL_BONES_HERO_MAX` (a player class or boss), at most `MODEL_GLTF_MATERIALS_MAX` palette-slot materials and no authored textures, and `09` §11.3's triangle rows, except a player class, which has at most `MODEL_PLAYER_TRIANGLES_MAX` triangles (it keeps its hands' fingers, its eyes and its gear; the Player row of `09` §11.3 points here). A loot-drop mesh has at most `MODEL_LOOT_TRIANGLES_MAX` triangles. LOD: the coarse level of `13` §7.5 keeps every joint and drops only `detail` parts.
+**R-27.5 — Budgets.** A procedural jointed recipe has at most `MODEL_PROC_PARTS_MAX` parts and at most six joints; its triangles stay inside its lane's `09` §11.3 row and the enemy-lane bound (`09` §11.11 rule 8). A glTF model has at most `MODEL_BONES_ENEMY_MAX` bones (a regular enemy) or `MODEL_BONES_HERO_MAX` (a player class or boss), at most `MODEL_GLTF_MATERIALS_MAX` palette-slot materials and no authored textures, and `09` §11.3's triangle rows, except a player class, which has at most `MODEL_PLAYER_TRIANGLES_MAX` triangles (it keeps its hands' fingers, its eyes and its gear; the Player row of `09` §11.3 points here), and the vigil's goddess, Solenne, which has a player class's clips and skeleton and at most `MODEL_GODDESS_TRIANGLES_MAX` triangles (one figure per run, the size of `09` §11.3's boss row). A loot-drop mesh has at most `MODEL_LOOT_TRIANGLES_MAX` triangles. LOD: the coarse level of `13` §7.5 keeps every joint and drops only `detail` parts.
 
 **R-27.6 — Load-time validation.** Every model is checked before a run starts; a failure names the model's file, the field and the rule ID. A recipe whose lane requires joints (`23` §6) declares `head`, `leg_l` and `leg_r`; arms and a tail are optional; `arm_l` and `arm_r` come as a pair. Each declared joint has at least one part and each joint-tagged part names a declared joint. A pivot lies within `MODEL_PIVOT_TOL_M` (a straight-line distance) of its parts' bounding box. A `_l` joint's parts have a mean `x` above zero and a `_r` joint's below zero. The lowest point of the leg parts is within `MODEL_FOOT_TOL_M` of the ground, above or below it. A joint multiplier is within `[0, MODEL_JOINT_AMP_MAX]`.
 
@@ -2319,6 +2339,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `MODEL_FOOT_TOL_M` | 0.06 | m | R-27.6 |
 | `MODEL_GLTF_MATERIALS_MAX` | 10 | materials | R-27.5 (a player class: one flat colour per palette slot, `23` §8) |
 | `MODEL_PLAYER_TRIANGLES_MAX` | 9500 | triangles | R-27.5 (a player class, all pieces and gear) |
+| `MODEL_GODDESS_TRIANGLES_MAX` | 25000 | triangles | R-27.5 (Solenne, the vigil's goddess: `09` §11.3's boss row) |
 | `MODEL_LOOT_TRIANGLES_MAX` | 300 | triangles | R-27.5 (a loot-drop mesh, `23` §8) |
 | `MODEL_PROP_TRIANGLES_MAX` | 250 | triangles | R-27.8 (an imported prop, `23` §11) |
 | `MODEL_PROP_BYTES_MAX` | 8000 | bytes | R-27.8 |

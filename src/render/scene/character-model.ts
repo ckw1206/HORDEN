@@ -101,6 +101,8 @@ export interface CharacterModel {
    * `(1, 1, 1)` restores the file's colour. Allocates nothing.
    */
   setTint?(r: number, g: number, b: number): void;
+  /** Fade the whole model, its outline too; `1` draws it solid. Allocates nothing. */
+  setOpacity?(alpha: number): void;
   /** Advance the mixer by `dtSeconds`. */
   update(dtSeconds: number): void;
   dispose(): void;
@@ -196,6 +198,13 @@ export async function createCharacterModel(
       for (let i = 0; i < glowing.length; i += 1) {
         const { material, baseColor } = glowing[i]!;
         material.color.setRGB(baseColor.r * r, baseColor.g * g, baseColor.b * b);
+      }
+    },
+    setOpacity(alpha: number): void {
+      for (let i = 0; i < owned.length; i += 1) {
+        const material = owned[i]!;
+        material.transparent = alpha < 0.999;
+        material.opacity = alpha;
       }
     },
     play(clip: string, rate = 1): void {

@@ -108,6 +108,8 @@ export interface ResultsLootSettle {
   readonly materialsDiscarded: { readonly ember_shard: number; readonly aether_core: number };
   /** Seals the settle paid (`R-23.37`); absent when it paid none or knew no setup. */
   readonly seals?: { readonly warden: number; readonly hardened: number };
+  /** Glyphs the settle paid and ink from any overflow (`R-23.41`); absent with no setup. */
+  readonly glyphs?: { readonly found: number; readonly dissolvedInk: number };
 }
 
 /** The Loot panel's collected figures, or `null` for a summary that carries no ledger. */
@@ -145,7 +147,7 @@ export function buildLootView(
   };
 }
 
-/** The settle's own lines: seals paid, gold and materials discarded at a cap, then each overflow salvage. */
+/** The settle's own lines: seals and glyphs paid, gold and materials discarded at a cap, then each overflow salvage. */
 export function buildLootSettleLines(
   settle: ResultsLootSettle,
   locale: Locale = "en-US",
@@ -166,6 +168,23 @@ export function buildLootSettleLines(
       id: "loot-seals",
       label: "",
       value: fillTemplate(t.lootSeals, { seals: seals.join(", ") }),
+    });
+  }
+  // R-23.41: then the glyphs it paid, and the ink the loose glyphs' cap returned.
+  if ((settle.glyphs?.found ?? 0) > 0) {
+    rows.push({
+      id: "loot-glyphs",
+      label: "",
+      value: fillTemplate(t.lootGlyphs, { count: formatNumber(settle.glyphs?.found ?? 0, locale) }),
+    });
+  }
+  if ((settle.glyphs?.dissolvedInk ?? 0) > 0) {
+    rows.push({
+      id: "loot-glyph-ink",
+      label: "",
+      value: fillTemplate(t.lootGlyphInk, {
+        ink: `${formatNumber(settle.glyphs?.dissolvedInk ?? 0, locale)} ${gear.ink}`,
+      }),
     });
   }
   if (settle.goldDiscarded > 0) {

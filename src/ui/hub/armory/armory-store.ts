@@ -13,6 +13,7 @@ import type { GearRarity, GearSlot } from "@/content/keys";
 import type {
   CampOutcome,
   GearItemView,
+  GlyphView,
   HubPort,
   ProfileReadModel,
   UpgradeAttemptOutcome,
@@ -45,7 +46,16 @@ export type ArmoryDone =
       readonly from: string;
       readonly to: string;
     }
-  | { readonly kind: "salvaged"; readonly baseId: string; readonly refund: Amounts };
+  | { readonly kind: "salvaged"; readonly baseId: string; readonly refund: Amounts }
+  | {
+      /** `R-23.40`, `R-23.41` — a glyph action on the selected weapon's card. */
+      readonly kind: "glyph";
+      readonly baseId: string;
+      readonly action: "socketed" | "unsocketed" | "fused" | "rerolled";
+      readonly trait: string;
+      readonly level: number;
+      readonly sub: string;
+    };
 
 export interface ArmoryState {
   readonly profile: ProfileReadModel;
@@ -76,6 +86,10 @@ export interface ArmoryState {
   repair(uid: number): Promise<void>;
   reroll(uid: number): Promise<void>;
   salvage(uid: number): Promise<void>;
+  /** `R-23.40` — socket glyph `glyphUid` in the selected weapon, or take it out with `null`. */
+  socketGlyph(glyphUid: number, itemUid: number | null): Promise<void>;
+  fuseGlyph(glyphUid: number): Promise<void>;
+  rerollGlyph(glyphUid: number): Promise<void>;
   dismiss(): void;
 }
 
@@ -89,6 +103,9 @@ type ArmoryPort = Pick<
   | "repairItem"
   | "rerollAffix"
   | "salvageItem"
+  | "socketGlyph"
+  | "fuseGlyph"
+  | "rerollGlyph"
   | "readProfile"
 >;
 
@@ -98,6 +115,10 @@ function itemOf(profile: ProfileReadModel, uid: number): GearItemView | undefine
 
 function baseIdOf(profile: ProfileReadModel, uid: number): string {
   return itemOf(profile, uid)?.baseId ?? "";
+}
+
+function glyphOf(profile: ProfileReadModel, uid: number): GlyphView | undefined {
+  return profile.inventory.glyphs.find((glyph) => glyph.uid === uid);
 }
 
 export function createArmoryStore(
@@ -139,6 +160,31 @@ export function createArmoryStore(
       } catch {
         set({ pending: false, done: null, refusal: "WRITE_FAILED" });
       }
+    }
+
+    /** One glyph action; the toast names the glyph as it is after the action. */
+    function glyphAct(
+      call: () => Promise<CampOutcome>,
+      glyphUid: number,
+      weaponUid: number | null,
+      action: "socketed" | "unsocketed" | "fused" | "rerolled",
+    ): Promise<void> {
+      return act(call, (before, after) => {
+        const glyph = glyphOf(after, glyphUid) ?? glyphOf(before, glyphUid);
+        return {
+          done:
+            glyph === undefined
+              ? null
+              : {
+                  kind: "glyph",
+                  baseId: weaponUid === null ? "" : baseIdOf(before, weaponUid),
+                  action,
+                  trait: glyph.trait,
+                  level: glyph.level,
+                  sub: glyph.sub,
+                },
+        };
+      });
     }
 
     return {
@@ -228,6 +274,19 @@ export function createArmoryStore(
           }),
         );
       },
+      socketGlyph: (glyphUid, itemUid) => {
+        const weapon = itemUid ?? glyphOf(get().profile, glyphUid)?.socketedIn ?? null;
+        return glyphAct(
+          () => port.socketGlyph(glyphUid, itemUid),
+          glyphUid,
+          weapon,
+          itemUid === null ? "unsocketed" : "socketed",
+        );
+      },
+      fuseGlyph: (glyphUid) =>
+        glyphAct(() => port.fuseGlyph(glyphUid), glyphUid, get().selectedUid, "fused"),
+      rerollGlyph: (glyphUid) =>
+        glyphAct(() => port.rerollGlyph(glyphUid), glyphUid, get().selectedUid, "rerolled"),
       salvage: (uid) => {
         const item = itemOf(get().profile, uid);
         set({ confirming: false });

@@ -308,6 +308,7 @@ export type {
   ResetProgressOutcome,
   TreeOutcome,
   GearItemView,
+  GlyphView,
   InventoryReadModel,
   ProfileReadModel,
   RunDifficulty,

@@ -93,6 +93,17 @@ export interface GearItemView {
   };
 }
 
+/** One owned glyph as the Armory shows it (`R-23.40`); `trait` and `sub` are stat keys. */
+export interface GlyphView {
+  readonly uid: number;
+  readonly trait: string;
+  /** `1..GLYPH_LEVEL_MAX`. */
+  readonly level: number;
+  readonly sub: string;
+  /** The weapon's item uid it sits in, or `null` when loose. */
+  readonly socketedIn: number | null;
+}
+
 /** The inventory figures the Armory shows (`R-23.8`, `12` §16.1); a read-only view. */
 export interface InventoryReadModel {
   /** Every item, equipped or not, ascending uid. */
@@ -107,6 +118,10 @@ export interface InventoryReadModel {
   readonly wardenSeals: number;
   /** `R-23.37` — Hardened Seals held. */
   readonly hardenedSeals: number;
+  /** `R-23.40` — every glyph, ascending uid. */
+  readonly glyphs: readonly GlyphView[];
+  /** `R-23.41` — ink held. */
+  readonly ink: number;
 }
 
 /** `R-23.24` — what one upgrade attempt did. */
@@ -292,6 +307,12 @@ export interface HubPort {
   rerollAffix(uid: number, affixIndex: number): Promise<CampOutcome>;
   /** Salvage the unequipped item `uid` (`R-23.7`). */
   salvageItem(uid: number): Promise<CampOutcome>;
+  /** Socket glyph `glyphUid` in weapon `itemUid`, or take it out with `null` (`R-23.40`). */
+  socketGlyph(glyphUid: number, itemUid: number | null): Promise<CampOutcome>;
+  /** Fuse glyph `glyphUid` with a loose glyph of its trait and level (`R-23.41`). */
+  fuseGlyph(glyphUid: number): Promise<CampOutcome>;
+  /** Reroll glyph `glyphUid`'s sub-trait (`R-23.41`). */
+  rerollGlyph(glyphUid: number): Promise<CampOutcome>;
   /** Allocate node `nodeId` of `classId`'s tree, paying its Essence price (`R-22.13`, `R-22.14`). */
   allocateTreeNode(classId: string, nodeId: string): Promise<TreeOutcome>;
   /** Reset `classId`'s tree and refund its Essence (`R-22.4`). */

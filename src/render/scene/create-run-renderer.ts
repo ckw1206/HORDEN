@@ -180,6 +180,7 @@ import { TREASURE_GLOW, createBakedOutlineMaterial, createBakedToonMaterial } fr
 import { createBossActors } from "./boss-actors";
 import { createEnemyActors } from "./enemy-actors";
 import { createCharacterActors } from "./character-actors";
+import { loadGoddessFigure } from "./goddess-figure";
 import { skillFiresAlongAim, skillLaunchesProjectile } from "./skill-action";
 import {
   createGradientMap,
@@ -373,6 +374,9 @@ function assemble(
       cells: GROUND_CONFIG.cells,
       edgeBandM: GROUND_CONFIG.edgeBandM,
     },
+    ...(typeof (view as { fetch?: unknown }).fetch === "function"
+      ? { goddessFigure: () => loadGoddessFigure(import.meta.env.BASE_URL, gradientMap) }
+      : {}),
   });
   // The floor mesh outlives region changes; its material follows the region.
   const bindTerrain = (): void => {

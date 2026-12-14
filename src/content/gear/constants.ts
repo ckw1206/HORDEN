@@ -231,3 +231,26 @@ export const LODESTONE_PULL_SPEED_MPS = 30;
 export const SIGIL_FINAL_BOSS_CHANCE = 0.08;
 /** `R-23.31` — chance a Guardian or a Survival boss drops a Mending Sigil. */
 export const SIGIL_GUARDIAN_CHANCE = 0.02;
+
+/** `R-23.40` — the highest glyph level; fusing stops here. */
+export const GLYPH_LEVEL_MAX = 5;
+/** `R-23.40` — budget points a glyph's main trait gives per level. */
+export const GLYPH_BP_PER_LEVEL = 1.5;
+/** `R-23.40` — budget points a glyph's sub-trait gives, at any level. */
+export const GLYPH_SUB_BP = 1;
+/** `R-23.40` — the most budget points one trait may take from one weapon's glyphs. */
+export const GLYPH_TRAIT_CAP_BP = 9;
+/** `R-23.40` — sockets on a weapon at ★0; each awakening adds one. */
+export const GLYPH_SOCKETS_BASE = 1;
+/** `R-23.41` — glyphs each boss defeated pays on Normal or Hard, at settle, on any outcome. */
+export const GLYPHS_PER_BOSS = 1;
+/** `R-23.41` — the most loose glyphs the inventory holds; the settle dissolves the rest. */
+export const GLYPH_CAPACITY = 40;
+/** `R-23.41` — the ink fusing two glyphs of level `i + 1` costs (index `i`). */
+export const GLYPH_FUSE_INK: readonly number[] = [4, 8, 16, 32];
+/** `R-23.41` — the ink one sub-trait reroll costs. */
+export const GLYPH_REROLL_INK = 6;
+/** `R-23.41` — the ink a dissolved glyph returns per level. */
+export const GLYPH_DISSOLVE_INK = 2;
+/** `R-23.41` — the ink salvaging an item returns, by rarity. */
+export const GEAR_SALVAGE_INK: ByRarity = { common: 1, rare: 2, epic: 4, ultimate: 8 };

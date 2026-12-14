@@ -33,7 +33,7 @@ import {
 import { buildBoxSet } from "./boxes";
 import { DECAL_CONFIG, PORTAL_SPIN_RAD_PER_TICK } from "./config";
 import { createPortalBeam } from "./portal-beam";
-import { createGoddessActor } from "./goddess-actor";
+import { createGoddessActor, type GoddessFigureSource } from "./goddess-actor";
 import { createFieldActor } from "./field-actor";
 import { createShrineFloor } from "./shrine-floor";
 import { createHazardDecals, createPortalDecals, type HazardDecals } from "./decals";
@@ -44,6 +44,8 @@ import type { WorldFrame } from "./types";
 
 /** What {@link createWorld} needs from the scene. */
 export interface WorldOptions {
+  /** Loads Solenne's rigged figure; called when a defense run first draws her (D-698). */
+  readonly goddessFigure?: GoddessFigureSource;
   /** The shared toon body material (vertex colours). Not disposed by the world. */
   readonly body: MeshToonMaterial;
   /** The shared outline material. Not disposed by the world. */
@@ -104,7 +106,7 @@ export function createWorld(options: WorldOptions): World {
   const portalDecals = createPortalDecals();
   const portalBeam = createPortalBeam();
   // D-682: Solenne and her effects; hidden unless the frame carries a defense view.
-  const goddess = createGoddessActor(options.body, options.outline);
+  const goddess = createGoddessActor(options.body, options.outline, options.goddessFigure);
   const shrineFloor = createShrineFloor(options.body, options.outline);
   const field = createFieldActor();
   const portalBody = buildModelGeometry(PORTAL_MODEL);

@@ -97,6 +97,7 @@ import { MAP_DEF } from "@/content/maps/verdant_wilds";
 import type { RunResult } from "@/sim";
 import { cloneInventory, creditLoot, type LootCreditReport } from "./inventory";
 import { bankSeals, sealsForRun, type SealRunSetup } from "./seals";
+import { creditGlyphs, glyphsForRun } from "./glyphs";
 import { cloneSkillTrees } from "./skill-tree";
 import { mergeUnlocks } from "./unlocks";
 import { foldStatistics, settledEssence } from "./stats";
@@ -223,6 +224,11 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
   // R-23.37: seals bank in the same transaction; `doc.inventory` is this settle's own copy.
   const seals = result.setup === undefined ? null : sealsForRun(result, result.setup);
   if (seals !== null) bankSeals(doc.inventory, seals);
+  // R-23.41: glyphs credit the same way, from the same setup.
+  const glyphs =
+    result.setup === undefined
+      ? null
+      : creditGlyphs(doc.inventory, glyphsForRun(result, result.setup));
 
   // Step 7's VALUE (05), emitted by the service only after the commit.
   // runId == runSeed (05). tick: the no-tick sentinel — header.
@@ -235,6 +241,12 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
   };
 
   const loot =
-    credit === null ? null : seals === null ? credit.report : { ...credit.report, seals };
+    credit === null
+      ? null
+      : {
+          ...credit.report,
+          ...(seals === null ? {} : { seals }),
+          ...(glyphs === null ? {} : { glyphs }),
+        };
   return { doc, event, loot };
 }
