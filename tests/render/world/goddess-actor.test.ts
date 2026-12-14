@@ -1,10 +1,12 @@
-// D-682: Solenne's actor draws nothing without a defense view, follows the view's position, starts a
-// bolt, a pulse and a starfall when their counters move, and stays inside its draw-call and
-// triangle budget (0 dynamic lights, model <= 2k triangles).
+// D-682, D-698: Solenne's actor draws nothing without a defense view, follows the view's position,
+// starts a bolt, a pulse and a starfall when their counters move, plays her figure's clips from the
+// same counters, and stays inside its budget (0 dynamic lights, built parts <= 2k triangles; the
+// figure passes the goddess model rules).
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   AdditiveBlending,
-  Box3,
+  Group,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
@@ -16,7 +18,8 @@ import {
 } from "three";
 import type { DefenseRenderView } from "@/core/contracts";
 import { createGoddessActor } from "@/render/world/goddess-actor";
-import { SOLENNE_MODEL } from "@/render/models";
+import { SOLENNE_MODEL, parseCharacterGltf } from "@/render/models";
+import type { GoddessFigure } from "@/render/world/goddess-actor";
 
 function view(patch: Partial<DefenseRenderView> = {}): DefenseRenderView {
   return {
@@ -65,7 +68,7 @@ describe("goddess actor", () => {
     actor.dispose();
   });
 
-  it("holds the budget: model triangles at most 2000, no light, a bounded mesh count", () => {
+  it("holds the budget: built triangles at most 2000, no light, a bounded mesh count", () => {
     const actor = make();
     let triangles = 0;
     let lights = 0;
@@ -152,22 +155,93 @@ describe("goddess actor", () => {
     actor.dispose();
   });
 
-  it("draws the figure at the model's scale on an unscaled dais", () => {
+  it("draws on an unscaled dais, with her figure at the model's scale above it", () => {
     expect(SOLENNE_MODEL.figureScale).toBeGreaterThanOrEqual(2);
     expect(SOLENNE_MODEL.figureScale).toBeLessThanOrEqual(3);
     const actor = make();
+    const figure = actor.root.getObjectByName("goddess-figure")!;
     actor.update(view({ x: 0, z: 0 }), 1, 0);
-    actor.root.updateMatrixWorld(true);
-    const figure = new Box3().setFromObject(actor.root.getObjectByName("goddess-figure")!);
-    const dais = new Box3().setFromObject(actor.root.getObjectByName("goddess-dais")!);
-    // The authored figure is 1.75 m above the dais plus the halo; drawn, it stands far taller.
-    const height = figure.max.y - SOLENNE_MODEL.daisH;
-    expect(height).toBeGreaterThan(2.7 * SOLENNE_MODEL.figureScale);
-    // The dais keeps its authored 4.6 m across (plus its ink line): only the figure is scaled.
-    expect(dais.max.x - dais.min.x).toBeGreaterThan(4.6);
-    expect(dais.max.x - dais.min.x).toBeLessThan(4.8);
-    // The figure stays about as wide as the dais, so she does not spill over the ground around it.
-    expect(figure.max.x - figure.min.x).toBeLessThan((dais.max.x - dais.min.x) * 1.1);
+    expect(figure.position.y).toBe(SOLENNE_MODEL.daisH);
+    expect(figure.scale.x).toBe(SOLENNE_MODEL.figureScale);
+    actor.dispose();
+  });
+
+  it("ships a figure with the hero clips under the goddess triangle cap", async () => {
+    const file = readFileSync(`public/assets/models/${SOLENNE_MODEL.file}.glb`);
+    const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+    const { summary } = await parseCharacterGltf(bytes, "solenne.glb", "goddess");
+    expect(summary.clipNames).toEqual(expect.arrayContaining(["idle", "cast", "hit", "death"]));
+  });
+
+  it("loads her figure once and plays idle, cast, hit and death from the sim's counters", async () => {
+    const played: string[] = [];
+    let loads = 0;
+    let opacity = 1;
+    const figure: GoddessFigure = {
+      root: new Group(),
+      play: (clip) => void played.push(clip),
+      update: () => {},
+      setOpacity: (a) => void (opacity = a),
+      dispose: () => {},
+    };
+    const actor = createGoddessActor(new MeshToonMaterial(), new MeshBasicMaterial(), () => {
+      loads += 1;
+      return Promise.resolve(figure);
+    });
+    actor.update(undefined, 0, 0);
+    expect(loads).toBe(0);
+    actor.update(view(), 1, 0);
+    await Promise.resolve();
+    actor.update(view(), 2, 0);
+    expect(played).toEqual(["idle"]);
+    actor.update(view({ boltSeq: 1 }), 3, 0);
+    actor.update(view({ boltSeq: 1 }), 200, 0);
+    actor.update(view({ boltSeq: 1, hurtSeq: 1 }), 201, 0);
+    actor.update(view({ boltSeq: 1, hurtSeq: 1 }), 400, 0);
+    actor.update(view({ boltSeq: 1, hurtSeq: 1, hpFrac: 0 }), 401, 0);
+    actor.update(view({ boltSeq: 2, hurtSeq: 1, hpFrac: 0 }), 402, 0);
+    expect(played).toEqual(["idle", "cast", "idle", "hit", "idle", "death"]);
+    expect(loads).toBe(1);
+    expect(opacity).toBe(1);
+    actor.dispose();
+  });
+
+  it("casts from her right hand: a sigil before it and a lance with its spiral to the target", async () => {
+    const body = new Group();
+    const hand = new Group();
+    hand.name = "hand_r";
+    hand.position.set(0.3, 1.4, 0.2);
+    body.add(hand);
+    let floor = 0;
+    const figure: GoddessFigure = {
+      root: body,
+      play: () => {},
+      update: () => {},
+      setFloor: (y) => void (floor = y),
+      dispose: () => {},
+    };
+    const actor = createGoddessActor(new MeshToonMaterial(), new MeshBasicMaterial(), () =>
+      Promise.resolve(figure),
+    );
+    actor.update(view({ x: 0, z: 0 }), 1, 0);
+    await Promise.resolve();
+    actor.update(view({ x: 0, z: 0, boltX: 10, boltZ: 0, boltSeq: 1 }), 2, 0);
+    expect(floor).toBe(SOLENNE_MODEL.daisH);
+    const sigil = actor.root.getObjectByName("goddess-sigil")!;
+    expect(sigil.visible).toBe(true);
+    const shown = meshes(actor.root).filter((m) => m.visible);
+    const lance = shown.find((m) => m.renderOrder === 4)!;
+    const swirl = shown.find((m) => m.renderOrder === 5)!;
+    const palm = new Vector3();
+    hand.getWorldPosition(palm);
+    const mid = palm
+      .clone()
+      .add(new Vector3(10, 0.9, 0))
+      .multiplyScalar(0.5);
+    expect(lance.position.distanceTo(mid)).toBeLessThan(1e-6);
+    expect(swirl.position.distanceTo(mid)).toBeLessThan(1e-6);
+    actor.update(view({ x: 0, z: 0, boltX: 10, boltZ: 0, boltSeq: 1 }), 2 + 60, 0);
+    expect(sigil.visible).toBe(false);
     actor.dispose();
   });
 
@@ -192,8 +266,7 @@ describe("goddess actor", () => {
   it("fades her figure while she stands between the camera and the hero, and only then", () => {
     const actor = make();
     const camera = new PerspectiveCamera();
-    const body = actor.root.getObjectByName("goddess-figure")!.children[0]!.children[0]!
-      .children[0] as Mesh;
+    const body = actor.root.getObjectByName("goddess-dais")!.children[0] as Mesh;
     const lookFrom = (x: number, z: number, toX: number, toZ: number): void => {
       camera.position.set(x, 4, z);
       camera.lookAt(toX, 1.6, toZ);
