@@ -362,6 +362,13 @@ function assemble(
     gradientMap,
   );
   scene.add(bosses.root);
+  // Solenne is fetched with the other models, so a run starts with her already loaded.
+  const goddessFigure =
+    typeof (view as { fetch?: unknown }).fetch === "function"
+      ? loadGoddessFigure(import.meta.env.BASE_URL, gradientMap)
+      : null;
+  // A failure is reported where she is drawn (the dais keeps her orb); a run without her ignores it.
+  goddessFigure?.catch(() => undefined);
   const library = createMaterialLibrary(() => createToonMaterial(gradientMap));
   const outlineMaterial = createOutlineMaterial();
   const sky = createSky();
@@ -374,9 +381,7 @@ function assemble(
       cells: GROUND_CONFIG.cells,
       edgeBandM: GROUND_CONFIG.edgeBandM,
     },
-    ...(typeof (view as { fetch?: unknown }).fetch === "function"
-      ? { goddessFigure: () => loadGoddessFigure(import.meta.env.BASE_URL, gradientMap) }
-      : {}),
+    ...(goddessFigure === null ? {} : { goddessFigure: () => goddessFigure }),
   });
   // The floor mesh outlives region changes; its material follows the region.
   const bindTerrain = (): void => {
@@ -1004,6 +1009,17 @@ function assemble(
     canvas,
 
     resize,
+
+    modelsLoaded(mapId: string): Promise<void> {
+      return Promise.all([
+        characters.loaded,
+        bosses.loaded,
+        enemies.loaded,
+        natureProps.loaded(mapId),
+        ultimates.loaded,
+        goddessFigure?.catch(() => undefined),
+      ]).then(() => undefined);
+    },
 
     setReducedMotion(on: boolean): void {
       if (on === reducedMotion) return;

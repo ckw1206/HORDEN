@@ -72,6 +72,30 @@ const GRADIENT = new DataTexture(new Uint8Array(3), 3, 1);
 const FRAME = 1 / 60;
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+describe("D-704: the class models' load", () => {
+  it("settles once every class file has loaded or failed", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    const files: string[] = [];
+    const actors = createCharacterActors("/", GRADIENT, async (file) => {
+      files.push(file);
+      await gate;
+      if (file === CHARACTER_FILES[MESH_KIND.PLAYER]) throw new Error("404");
+      return fakeModel();
+    });
+    let settled = false;
+    void actors.loaded.then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    finish();
+    await actors.loaded;
+    expect(new Set(files)).toEqual(new Set(Object.values(CHARACTER_FILES)));
+    actors.dispose();
+    warn.mockRestore();
+  });
+});
+
 describe("character files — 09 §15.5", () => {
   it("maps every player lane to one class model and every creature id to the same class", () => {
     const playerLanes = VISUALS.filter((v) => v.cls === "player").map((v) => v.meshKind);

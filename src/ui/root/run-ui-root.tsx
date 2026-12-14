@@ -16,7 +16,13 @@ import {
   type UpgradeCopyResolver,
 } from "../overlays";
 import { appliedUiScale, RunChat, type ChatPort, type SettingsPort } from "../settings";
-import { RunUiProvider, useInput, useViewportHeight, type RunUiStore } from "../store";
+import {
+  RunUiProvider,
+  useInput,
+  useRunUiSelector,
+  useViewportHeight,
+  type RunUiStore,
+} from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
 import { DEFAULT_LOCALE, WINDOW_CSS, type Locale } from "./kit";
@@ -40,6 +46,27 @@ function hudEnv(locale: Locale): HudEnv {
     hudEnvs.set(locale, env);
   }
   return env;
+}
+
+/** D-704: the screen over a run whose models are still loading, before its first frame. */
+function RunLoading(props: { readonly locale: Locale }) {
+  const loading = useRunUiSelector((state) => state.hold === "loading");
+  if (!loading) return null;
+  const label = hudStrings(props.locale).loadingModels;
+  return (
+    <div className="hz-overlay hz-run-loading hz-v2" data-testid="run-loading">
+      <section className="hz-window" aria-labelledby="hz-run-loading-title">
+        <div className="hz-window-bar">
+          <h2 id="hz-run-loading-title" className="hz-window-title" role="status">
+            {label}
+          </h2>
+        </div>
+        <div className="hz-window-body">
+          <progress className="hz-boot-progress" aria-label={label} />
+        </div>
+      </section>
+    </div>
+  );
 }
 
 /** At this UI scale and above the dock wraps its ability slots (UI v2 §8, `08` §6.5). */
@@ -99,6 +126,7 @@ export function RunUiRoot(props: {
           {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
           {...(props.reduceMotion === undefined ? {} : { reduceMotion: props.reduceMotion })}
         />
+        <RunLoading locale={locale} />
       </div>
     </RunUiProvider>
   );

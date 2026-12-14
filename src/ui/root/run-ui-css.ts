@@ -28,6 +28,8 @@ export const RUN_UI_CSS = `
 ${HUD_CSS}
 ${SETTINGS_CSS}
 .hz-overlay{position:absolute;inset:0;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:var(--hz-scrim);padding:16px}
+.hz-run-loading{background:var(--hz-ground)}
+.hz-run-loading .hz-window{width:min(420px,90%)}
 .hz-panel{background:var(--hz-panel);border:4px solid var(--hz-edge);border-radius:24px;padding:24px 28px;max-width:min(860px,96vw);max-height:96vh;overflow:auto;box-shadow:0 6px 0 var(--hz-edge)}
 .hz-level-up[data-source="round"] .hz-panel{background:var(--hz-warm)}
 .hz-title{margin:0 0 4px;font-size:1.8em;font-weight:800;letter-spacing:.04em;text-shadow:var(--hz-outline)}

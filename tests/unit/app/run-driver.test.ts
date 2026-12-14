@@ -8,10 +8,12 @@
  * constraint: never two sims stepping at once.
  */
 import { PUFFED_UP_RENDER_SCALE } from "@/content/challenges";
+import { requireRegion } from "@/content/maps";
 import { describe, expect, it, vi } from "vitest";
 import {
   createRunDriver,
   createRunSim,
+  MODELS_LOAD_WAIT_MS,
   loadRunContent,
   P1_RUN_SETUP,
   type AudioPort,
@@ -79,8 +81,12 @@ function createHarness(
     challengeId?: string;
     audio?: AudioPort;
     record?: boolean;
+    /** D-704: the renderer reports its models as loaded when this settles; absent, it has none. */
+    modelsLoaded?: Promise<void>;
   } = {},
 ) {
+  /** The map ids the renderer was asked to load models for (D-704). */
+  const modelMaps: string[] = [];
   const scheduler = createScheduler();
   const renderers: Array<
     RunRenderer & {
@@ -167,6 +173,14 @@ function createHarness(
         dispose() {
           renderer.disposed = true;
         },
+        ...(options.modelsLoaded === undefined
+          ? {}
+          : {
+              modelsLoaded(mapId: string) {
+                modelMaps.push(mapId);
+                return options.modelsLoaded!;
+              },
+            }),
       };
       renderers.push(renderer);
       return renderer;
@@ -278,6 +292,7 @@ function createHarness(
     run,
     requested,
     restartFailures,
+    modelMaps,
     setReduceMotion(on: boolean): void {
       reduceMotion = on;
     },
@@ -303,6 +318,60 @@ describe("RunDriver — the run's Challenge reaches the renderer", () => {
     carnival.run(2);
     expect(carnival.renderers[0]!.enemyScaleCalls).toEqual([PUFFED_UP_RENDER_SCALE]);
     carnival.driver.dispose();
+  });
+});
+
+describe("RunDriver — the models gate (D-704)", () => {
+  it("draws no frame and steps no tick until the models have loaded, with the loading hold up", async () => {
+    let loaded!: () => void;
+    const h = createHarness({ modelsLoaded: new Promise<void>((r) => (loaded = r)) });
+    h.driver.start();
+    expect(h.modelMaps).toEqual([requireRegion(h.sims[0]!.world.stage.regionId).mapId]);
+    expect(h.store.getState().hold).toBe("loading");
+    expect(h.scheduler.pendingCount).toBe(0);
+    h.run(3);
+    expect(h.renderers[0]!.draws).toHaveLength(0);
+    expect(h.sims[0]!.world.tick).toBe(0);
+
+    loaded();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(h.store.getState().hold).toBe("none");
+    expect(h.scheduler.pendingCount).toBe(1);
+    // The first frame starts from a zero delta, so the wait added no tick.
+    h.run(1);
+    expect(h.renderers[0]!.drawDts).toEqual([0]);
+    expect(h.sims[0]!.world.tick).toBe(0);
+    h.run(2);
+    expect(h.renderers[0]!.draws).toHaveLength(3);
+    h.driver.dispose();
+  });
+
+  it("starts anyway once MODELS_LOAD_WAIT_MS has passed (the stand-ins stay)", () => {
+    vi.useFakeTimers();
+    try {
+      const h = createHarness({ modelsLoaded: new Promise<void>(() => undefined) });
+      h.driver.start();
+      vi.advanceTimersByTime(MODELS_LOAD_WAIT_MS - 1);
+      expect(h.scheduler.pendingCount).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(h.store.getState().hold).toBe("none");
+      expect(h.scheduler.pendingCount).toBe(1);
+      h.driver.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a run disposed while loading never schedules a frame", async () => {
+    let loaded!: () => void;
+    const h = createHarness({ modelsLoaded: new Promise<void>((r) => (loaded = r)) });
+    h.driver.start();
+    h.driver.dispose();
+    loaded();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(h.scheduler.pendingCount).toBe(0);
   });
 });
 

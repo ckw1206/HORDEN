@@ -33,8 +33,11 @@ export const THREAT_ARROW_PUBLISH_S = 0.066;
 /** `R-28.13` `HUD_NARROW_PX`: below this viewport width the dock fits the window instead of its 620 px floor. */
 export const HUD_NARROW_PX = 670;
 
-/** What the presentation is holding back from the player for a beat (`R-28.9`, `R-28.12`). */
-export type PresentationHold = "none" | "level_up" | "run_end";
+/**
+ * What the presentation is holding back from the player for a beat (`R-28.9`, `R-28.12`), or
+ * `loading` while the run waits for its models before its first frame (D-704).
+ */
+export type PresentationHold = "none" | "level_up" | "run_end" | "loading";
 
 /** One off-screen arrow. */
 export interface ThreatArrow {

@@ -55,6 +55,8 @@ const EN = {
   enraged: "Enraged",
   /** The persistent marker on the `13` §10 stress scene, which saves nothing (D-557). */
   stressSceneMarker: "Stress scene: not saved",
+  /** The screen a run shows while its models load, before its first frame (D-704). */
+  loadingModels: "Loading the world…",
   /** H7: the ultimate slot's label and its states (`R-5.15`). */
   ultimate: "Ultimate",
   ready: "Ready",
@@ -102,6 +104,7 @@ export const HUD_CATALOG = defineCatalog(EN, {
   stunned: "暈眩",
   enraged: "狂暴",
   stressSceneMarker: "壓力測試場景：不儲存",
+  loadingModels: "正在載入場景…",
   ultimate: "終極技",
   ready: "就緒",
   cooldown: "冷卻中",

@@ -23,11 +23,5 @@ export const START_CSS = `
 .hz-v2 .hz-boot .hz-row{display:flex;gap:var(--hz-space-2);margin-top:var(--hz-space-1);flex-wrap:nowrap}
 .hz-v2 .hz-boot .hz-row .hz-btn{flex:1;justify-content:space-between;padding:0 14px}
 .hz-v2 .hz-start-window:has(.hz-boot[data-status="failed"]) .hz-window-bar{background:var(--hz-ember)}
-.hz-v2 .hz-boot-progress{appearance:none;width:100%;height:16px;border:2px solid var(--hz-ink);background:var(--hz-sand);box-shadow:var(--hz-well-inset);accent-color:var(--hz-go)}
-.hz-v2 .hz-boot-progress::-webkit-progress-bar{background:var(--hz-sand)}
-.hz-v2 .hz-boot-progress::-webkit-progress-value{background:var(--hz-go)}
-.hz-v2 .hz-boot-progress:indeterminate{background:repeating-linear-gradient(90deg,var(--hz-go) 0 24px,var(--hz-sand) 24px 48px) 0 0/96px 100%}
-@media (prefers-reduced-motion:no-preference){.hz-v2 .hz-boot-progress:indeterminate{animation:hz-boot-slide 800ms steps(8) infinite}}
-@keyframes hz-boot-slide{to{background-position:48px 0}}
 @media (max-width:900px){.hz-v2.hz-start{grid-template-columns:1fr;padding:var(--hz-safe)}}
 `;

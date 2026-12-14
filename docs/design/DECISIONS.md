@@ -3674,3 +3674,9 @@
 - **Screens:** a weapon's Armory glyph panel shows its base's rank, victories and the next rank's reward; a signature glyph names its trait and why it cannot go into another base; the results screen lists the mastery count and any rank reached once the run is banked. Every new zh word uses characters already in the font subset.
 - **Not built:** mastery for other gear slots; a mastery page of its own.
 - **Reversal:** revert the commits. A `1.11` save cannot be read by a `1.10` build (F4), so a reversal ships a `1.11` build that ignores mastery and treats signature glyphs as loose.
+
+## D-704: A run waits for its models before its first frame
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): a gate, such as a loading page, so every model has loaded before play starts.
+- **Decision:** a run's renderer reports when every model file it draws has loaded or failed (`RunRenderer.modelsLoaded`: the class, enemy and boss models, Solenne, the run map's props and the ultimates' meshes). Until then the run driver requests no frame, so the sim steps nothing, and the run UI shows a loading window over the ground colour (the presentation hold `loading`). The first frame then starts with a zero delta, so the gate changes no tick. Solenne now loads with the other models at run start instead of the first time she is on the field. The wait is bounded by `MODELS_LOAD_WAIT_MS` (a presentation bound, not a game rule): a load that is slower, or fails, starts the run anyway, and that model keeps its stand-in as before (`09` §11.9).
+- **Reversal:** revert the commit.

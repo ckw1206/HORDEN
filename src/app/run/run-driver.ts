@@ -72,6 +72,7 @@ import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
 import { currentRunDevTap } from "./run-dev-tap";
 import { createRunUiBridge, type BridgeHost } from "./run-ui-bridge";
 import { stateHash } from "@/sim/hash";
+import { requireRegion } from "@/content/maps";
 import {
   createRunRecorder,
   type RecordedTape,
@@ -98,6 +99,13 @@ export interface RunScenario {
 /** The seams a {@link RunDriver} is built from. */
 /** A lock loss this soon after a resume is the closing key press, not a pause request (ms). */
 const RESUME_PAUSE_GUARD_MS = 300;
+
+/**
+ * D-704: how long a run waits for its models before its first frame. A presentation bound, not a
+ * game rule: a slower load starts the run anyway, and a model that is still loading or failed
+ * keeps its stand-in.
+ */
+export const MODELS_LOAD_WAIT_MS = 20_000;
 
 export interface RunDriverDeps {
   /** Mount a renderer into a host; throws when WebGL is unavailable. */
@@ -625,7 +633,24 @@ export function createRunDriver(
     };
     current = run;
     host.focus();
-    run.frameToken = deps.requestFrame(run.onFrame);
+    // D-704: the first frame waits for the run's models, so no stand-in shows when play begins.
+    // The sim steps nothing meanwhile, and the first frame's delta is 0.
+    const models = renderer.modelsLoaded?.(requireRegion(sim.world.stage.regionId).mapId);
+    if (models === undefined) {
+      run.frameToken = deps.requestFrame(run.onFrame);
+    } else {
+      store.getState().setHold("loading");
+      let begun = false;
+      const begin = (): void => {
+        clearTimeout(timer);
+        if (begun || run.disposed) return;
+        begun = true;
+        store.getState().setHold("none");
+        run.frameToken = deps.requestFrame(run.onFrame);
+      };
+      const timer = setTimeout(begin, MODELS_LOAD_WAIT_MS);
+      void models.then(begin);
+    }
     currentRunDevTap()?.runStarted({
       sim,
       renderer,

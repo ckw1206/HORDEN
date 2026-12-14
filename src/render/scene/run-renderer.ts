@@ -270,6 +270,12 @@ export interface RunRenderer {
   /** Forget every max-level mark: no skill draws its max-level look until marked again. */
   clearSkillsMaxed?(): void;
   /**
+   * Settles once every model file the run on `mapId` draws has loaded or failed: the class,
+   * enemy and boss models, Solenne, the map's props and the ultimates' meshes. It never rejects:
+   * a model that failed keeps its stand-in (`09` §11.9). Absent on a renderer that loads no files.
+   */
+  modelsLoaded?(mapId: string): Promise<void>;
+  /**
    * Re-measure the host and resize the canvas, the drawing buffer and the camera
    * aspect to match. The renderer also does this by itself whenever the host's size
    * or the device pixel ratio changes, so the canvas always fills the host; calling
