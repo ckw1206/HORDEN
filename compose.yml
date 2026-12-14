@@ -41,7 +41,7 @@ services:
     network_mode: host
     volumes:
       - ./backend/relay/turnserver.conf:/etc/coturn/turnserver.conf:ro
-      # The site's certificate directory, e.g. /etc/letsencrypt/live/horden.kylelabs.site (fullchain.pem,
+      # The relay's certificate directory, e.g. /etc/letsencrypt/live/relay.kylelabs.site (fullchain.pem,
       # privkey.pem). Restart this service after a renewal: `docker compose restart coturn`.
       - ${TURN_CERT_DIR:-./backend/relay/certs}:/certs:ro
     # Interpolation must not break `docker compose up` for people who do not run the relay, so the
@@ -49,7 +49,7 @@ services:
     environment:
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
-      TURN_REALM: ${TURN_REALM:-horden.kylelabs.site}
+      TURN_REALM: ${TURN_REALM:-relay.kylelabs.site}
       TURN_TLS_PORT: ${TURN_TLS_PORT:-5349}
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -66,3 +66,23 @@ services:
     cpus: 1
     mem_limit: 512m
     pids_limit: 200
+
+  # HTTPS for the public site (deploy/README.md): nginx on the host's port 443, behind Cloudflare,
+  # forwarding to `horden`. Opt-in, so a host with its own proxy is unchanged:
+  #   docker compose --profile proxy up -d
+  proxy:
+    image: nginx:stable-alpine
+    profiles: [proxy]
+    restart: unless-stopped
+    network_mode: host
+    depends_on: [horden]
+    volumes:
+      - ./deploy/nginx/horden.conf:/etc/nginx/conf.d/default.conf:ro
+      # The Cloudflare origin certificate and key, kept on the host only.
+      - /etc/horden/tls:/etc/horden/tls:ro
+    # Every request is logged: cap the log so a flood cannot fill the disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

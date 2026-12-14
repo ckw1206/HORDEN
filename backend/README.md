@@ -81,7 +81,7 @@ How it fits together:
 
 What you must set up (once), on the VPS that already hosts HORDEN:
 
-1. **Reuse the site's name and certificate.** The relay answers on `horden.kylelabs.site` (same A record, no new DNS) and uses the site's TLS certificate. Set `TURN_CERT_DIR` to the directory holding `fullchain.pem` and `privkey.pem` (Let's Encrypt: `/etc/letsencrypt/live/horden.kylelabs.site`); coturn must be able to read the key (`chmod` the directory, or copy the pair into `backend/relay/certs/`). After each renewal run `docker compose restart coturn`. If the site's certificate is held by a reverse proxy (Caddy, Traefik), copy or mount its files instead.
+1. **Give the relay its own name and certificate.** Cloudflare cannot proxy the relay, so it answers on `relay.kylelabs.site`, a grey-cloud (DNS only) A record to the VPS, with a public certificate for that name (`deploy/README.md` §7). Set `TURN_CERT_DIR` to the directory holding `fullchain.pem` and `privkey.pem` (Let's Encrypt: `/etc/letsencrypt/live/relay.kylelabs.site`); coturn must be able to read the key (`chmod` the directory, or copy the pair into `backend/relay/certs/`). After each renewal run `docker compose restart coturn`. If the site's certificate is held by a reverse proxy (Caddy, Traefik), copy or mount its files instead.
 2. **Firewall** (the VPS provider's panel and `ufw`): allow `3478` UDP and TCP, `5349` TCP, and UDP `49160-49400`. Leave 80/443 to the web server: the relay's TLS port is 5349, not 443 (it works on all but the strictest networks; the plain 3478 TCP fallback helps those).
 3. **Secrets and variables.** `openssl rand -hex 32` makes `TURN_SECRET`. Add to the `.env` next to `compose.yml` (see `backend/relay/relay.env.example`): `TURN_SECRET`, `TURN_EXTERNAL_IP` (the VPS public IPv4), and optionally `TURN_REALM`, `TURN_TLS_PORT`, `TURN_CERT_DIR`. Start it next to the game: `docker compose --profile relay up -d`. The `coturn` service in `compose.yml` uses host networking like the game; the `horden` service is unaffected.
 4. **Deploy the function** with the same secret and the URLs the browsers use:
@@ -89,7 +89,7 @@ What you must set up (once), on the VPS that already hosts HORDEN:
    ```text
    supabase functions deploy turn-credentials --project-ref yzhclhblrmpwzeadjuwl
    supabase secrets set --project-ref yzhclhblrmpwzeadjuwl TURN_SECRET=<the same value> \
-     TURN_URLS='turn:horden.kylelabs.site:3478?transport=udp,turns:horden.kylelabs.site:5349?transport=tcp'
+     TURN_URLS='turn:relay.kylelabs.site:3478?transport=udp,turns:relay.kylelabs.site:5349?transport=tcp'
    ```
 
    No client environment variable is needed: the browser gets the URLs and credentials from the function.
