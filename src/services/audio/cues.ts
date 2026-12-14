@@ -5,7 +5,7 @@
  * priority. Adding a sound is one record here, one row in the `R-31.14` table (the forge cues'
  * rows are `R-31.19`'s) and a file under `public/assets/audio/`; no system branches on a cue.
  * A file path is relative to that
- * folder and starts with its pack directory (`impact/`, `rpg/`, `ui/`, `jingle/`).
+ * folder and starts with its pack directory (`impact/`, `rpg/`, `ui/`, `jingle/`, `custom/`).
  */
 
 import type { BusId } from "./types";
@@ -39,6 +39,7 @@ const impact = (names: string): readonly string[] => files("impact", names);
 const rpg = (names: string): readonly string[] => files("rpg", names);
 const ui = (names: string): readonly string[] => files("ui", names);
 const jingle = (names: string): readonly string[] => files("jingle", names);
+const custom = (names: string): readonly string[] => files("custom", names);
 const synth = (name: string): readonly string[] => [`synth:${name}_a`, `synth:${name}_b`];
 
 type Row = readonly [
@@ -56,42 +57,41 @@ type Row = readonly [
 
 // prettier-ignore
 const ROWS: readonly Row[] = [
-  ["hit_light", "sfx", impact("impactGeneric_light_000 impactGeneric_light_001 impactGeneric_light_002 impactGeneric_light_003"), 0.5, 0.92, 1.08, 0.05, 3, 0, "spatial"],
-  ["hit_projectile", "sfx", impact("impactTin_medium_000 impactTin_medium_001 impactTin_medium_002"), 0.5, 0.95, 1.1, 0.06, 3, 0, "spatial"],
-  ["hit_area", "sfx", impact("impactPlate_medium_000 impactPlate_medium_001 impactPlate_medium_002"), 0.5, 0.9, 1.05, 0.08, 2, 0, "spatial"],
-  ["hit_ultimate", "sfx", impact("impactMetal_heavy_000 impactMetal_heavy_001 impactMetal_heavy_002"), 0.8, 0.95, 1, 0.1, 2, 1, "spatial"],
-  ["player_hurt", "sfx", impact("impactSoft_heavy_000 impactSoft_heavy_001 impactSoft_heavy_002"), 0.7, 0.95, 1.05, 0.12, 2, 2, ""],
-  ["player_stun", "sfx", impact("impactBell_heavy_002"), 0.8, 0.7, 0.75, 0.3, 1, 2, ""],
-  ["enemy_death", "sfx", impact("impactSoft_medium_000 impactSoft_medium_001 impactSoft_medium_002"), 0.45, 0.85, 1.15, 0.05, 4, 0, "spatial"],
-  ["boss_telegraph", "sfx", impact("impactBell_heavy_000 impactBell_heavy_001"), 0.8, 0.98, 1.02, 0.5, 2, 2, "spatial"],
-  ["boss_impact", "sfx", impact("impactPlate_heavy_000 impactPlate_heavy_001 impactPlate_heavy_002"), 0.9, 0.95, 1, 0.2, 2, 2, "spatial"],
-  ["cast_projectile", "sfx", rpg("drawKnife2 drawKnife3 clothBelt"), 0.3, 0.9, 1.15, 0.06, 3, 0, "spatial"],
-  ["cast_area", "sfx", impact("impactWood_medium_000 impactWood_medium_001 impactWood_medium_002"), 0.5, 0.95, 1.05, 0.12, 2, 1, "spatial"],
-  ["cast_support", "sfx", ui("confirmation_003 confirmation_004"), 0.4, 0.98, 1.05, 0.15, 1, 1, "spatial"],
-  ["cast_ultimate", "sfx", impact("impactMetal_heavy_003 impactMetal_heavy_004"), 1, 0.98, 1, 0.3, 1, 2, "spatial"],
-  ["dash", "sfx", rpg("cloth1 cloth2 cloth3"), 0.5, 0.95, 1.05, 0.15, 1, 1, ""],
-  ["jump", "sfx", rpg("clothBelt2"), 0.35, 0.95, 1.05, 0.15, 1, 1, ""],
-  ["land", "sfx", rpg("dropLeather"), 0.3, 0.95, 1.05, 0.15, 1, 1, ""],
-  ["step", "sfx", impact("footstep_grass_000 footstep_grass_001 footstep_grass_002 footstep_grass_003 footstep_grass_004"), 0.3, 0.9, 1.1, 0.15, 2, 0, ""],
-  ["xp_pickup", "sfx", ui("pluck_001 pluck_002"), 0.3, 0.98, 1.02, 0.04, 4, 0, "streak"],
-  ["essence_pickup", "sfx", ui("glass_001 glass_002 glass_003"), 0.35, 0.98, 1.02, 0.04, 4, 0, "spatial streak"],
-  ["loot_drop", "sfx", ui("drop_001 drop_002 drop_003"), 0.5, 0.95, 1.05, 0.15, 2, 1, "spatial"],
-  ["loot_pickup", "sfx", rpg("handleCoins"), 0.45, 0.95, 1.05, 0.1, 2, 1, ""],
-  ["upgrade_chosen", "ui", ui("confirmation_001 confirmation_002"), 0.6, 0.98, 1.02, 0.2, 1, 1, ""],
-  ["ui_hover", "ui", ui("tick_001 tick_002"), 0.25, 0.95, 1.05, 0.04, 2, 0, ""],
-  ["ui_click", "ui", ui("click_001 click_002 click_003"), 0.5, 0.97, 1.03, 0.04, 2, 0, ""],
-  ["ui_confirm", "ui", ui("confirmation_001 confirmation_002"), 0.55, 0.98, 1.02, 0.1, 2, 1, ""],
-  ["ui_back", "ui", ui("back_001 back_002"), 0.5, 0.98, 1.02, 0.1, 2, 0, ""],
-  ["ui_tab", "ui", ui("select_001 select_002"), 0.4, 0.97, 1.03, 0.04, 2, 0, ""],
-  ["ui_error", "ui", ui("error_001 error_002"), 0.5, 0.98, 1.02, 0.15, 1, 1, ""],
-  ["stinger_level_up", "music", jingle("jingles_PIZZI07 jingles_PIZZI03"), 0.7, 1, 1, 1, 1, 2, ""],
-  ["stinger_victory", "music", jingle("jingles_STEEL07 jingles_STEEL02"), 0.8, 1, 1, 1, 1, 2, ""],
-  ["stinger_defeat", "music", jingle("jingles_SAX07"), 0.8, 1, 1, 1, 1, 2, ""],
-  ["stinger_boss_defeated", "music", jingle("jingles_STEEL01 jingles_STEEL14"), 0.8, 1, 1, 1, 1, 2, ""],
+  ["hit_light", "sfx", impact("hit-light-1 hit-light-2 hit-light-3 hit-light-4"), 0.5, 0.92, 1.08, 0.05, 3, 0, "spatial"],
+  ["hit_projectile", "sfx", impact("hit-projectile-1 hit-projectile-2 hit-projectile-3"), 0.5, 0.95, 1.1, 0.06, 3, 0, "spatial"],
+  ["hit_area", "sfx", impact("hit-area-1 hit-area-2 hit-area-3"), 0.5, 0.9, 1.05, 0.08, 2, 0, "spatial"],
+  ["hit_ultimate", "sfx", impact("hit-ultimate-1 hit-ultimate-2 hit-ultimate-3"), 0.8, 0.95, 1, 0.1, 2, 1, "spatial"],
+  ["player_hurt", "sfx", impact("player-hurt-1 player-hurt-2 player-hurt-3"), 0.7, 0.95, 1.05, 0.12, 2, 2, ""],
+  ["player_stun", "sfx", impact("player-stun"), 0.8, 0.7, 0.75, 0.3, 1, 2, ""],
+  ["enemy_death", "sfx", impact("enemy-death-1 enemy-death-2 enemy-death-3"), 0.45, 0.85, 1.15, 0.05, 4, 0, "spatial"],
+  ["boss_telegraph", "sfx", impact("boss-telegraph-1 boss-telegraph-2"), 0.8, 0.98, 1.02, 0.5, 2, 2, "spatial"],
+  ["boss_impact", "sfx", impact("heavy-plate-1 heavy-plate-2 heavy-plate-3"), 0.9, 0.95, 1, 0.2, 2, 2, "spatial"],
+  ["cast_projectile", "sfx", rpg("cast-projectile-1 cast-projectile-2 cast-projectile-3"), 0.3, 0.9, 1.15, 0.06, 3, 0, "spatial"],
+  ["cast_area", "sfx", impact("wood-knock-1 wood-knock-2 wood-knock-3"), 0.5, 0.95, 1.05, 0.12, 2, 1, "spatial"],
+  ["cast_support", "sfx", ui("chime-1 chime-2"), 0.4, 0.98, 1.05, 0.15, 1, 1, "spatial"],
+  ["cast_ultimate", "sfx", impact("cast-ultimate-1 cast-ultimate-2"), 1, 0.98, 1, 0.3, 1, 2, "spatial"],
+  ["dash", "sfx", rpg("dash-1 dash-2 dash-3"), 0.5, 0.95, 1.05, 0.15, 1, 1, ""],
+  ["land", "sfx", custom("land"), 0.44, 0.95, 1.05, 0.15, 1, 1, ""],
+  ["step", "sfx", impact("footstep-grass-1 footstep-grass-2 footstep-grass-3 footstep-grass-4 footstep-grass-5"), 0.3, 0.9, 1.1, 0.15, 2, 0, ""],
+  ["xp_pickup", "sfx", ui("xp-pickup-1 xp-pickup-2"), 0.3, 0.98, 1.02, 0.04, 4, 0, "streak"],
+  ["essence_pickup", "sfx", ui("essence-pickup-1 essence-pickup-2 essence-pickup-3"), 0.35, 0.98, 1.02, 0.04, 4, 0, "spatial streak"],
+  ["loot_drop", "sfx", ui("loot-drop-1 loot-drop-2 loot-drop-3"), 0.5, 0.95, 1.05, 0.15, 2, 1, "spatial"],
+  ["loot_pickup", "sfx", rpg("loot-pickup"), 0.45, 0.95, 1.05, 0.1, 2, 1, ""],
+  ["upgrade_chosen", "ui", ui("confirm-1 confirm-2"), 0.6, 0.98, 1.02, 0.2, 1, 1, ""],
+  ["ui_hover", "ui", ui("hover-1 hover-2"), 0.25, 0.95, 1.05, 0.04, 2, 0, ""],
+  ["ui_click", "ui", ui("click-1 click-2 click-3"), 0.5, 0.97, 1.03, 0.04, 2, 0, ""],
+  ["ui_confirm", "ui", ui("confirm-1 confirm-2"), 0.55, 0.98, 1.02, 0.1, 2, 1, ""],
+  ["ui_back", "ui", ui("back-1 back-2"), 0.5, 0.98, 1.02, 0.1, 2, 0, ""],
+  ["ui_tab", "ui", ui("tab-1 tab-2"), 0.4, 0.97, 1.03, 0.04, 2, 0, ""],
+  ["ui_error", "ui", ui("error-1 error-2"), 0.5, 0.98, 1.02, 0.15, 1, 1, ""],
+  ["stinger_level_up", "music", custom("level-up"), 0.7, 1, 1, 1, 1, 2, ""],
+  ["stinger_victory", "music", jingle("victory-1 victory-2"), 0.8, 1, 1, 1, 1, 2, ""],
+  ["stinger_defeat", "music", jingle("defeat"), 0.8, 1, 1, 1, 1, 2, ""],
+  ["stinger_boss_defeated", "music", jingle("boss-defeated-1 boss-defeated-2"), 0.8, 1, 1, 1, 1, 2, ""],
   ["cast_slash", "sfx", synth("slash_swish"), 0.4, 0.95, 1.1, 0.08, 2, 1, "spatial"],
-  ["hit_slash", "sfx", impact("impactMetal_light_000 impactMetal_light_001 impactMetal_light_002"), 0.38, 0.92, 1.06, 0.06, 2, 0, "spatial"],
+  ["hit_slash", "sfx", impact("hit-slash-1 hit-slash-2 hit-slash-3"), 0.38, 0.92, 1.06, 0.06, 2, 0, "spatial"],
   ["cast_heavy", "sfx", synth("heavy_thump"), 0.6, 0.95, 1.05, 0.12, 2, 1, "spatial"],
-  ["hit_slam", "sfx", impact("impactPlate_heavy_000 impactPlate_heavy_001 impactPlate_heavy_002 impactPunch_heavy_000 impactPunch_heavy_001 impactPunch_heavy_002"), 0.7, 0.9, 1, 0.1, 2, 0, "spatial"],
+  ["hit_slam", "sfx", impact("heavy-plate-1 heavy-plate-2 heavy-plate-3 heavy-punch-1 heavy-punch-2 heavy-punch-3"), 0.7, 0.9, 1, 0.1, 2, 0, "spatial"],
   ["cast_bow", "sfx", synth("bow_twang"), 0.38, 0.95, 1.08, 0.06, 2, 1, "spatial"],
   ["hit_arrow", "sfx", synth("arrow_thunk"), 0.5, 0.92, 1.08, 0.06, 2, 0, "spatial"],
   ["cast_fire", "sfx", synth("fire_whoosh"), 0.38, 0.95, 1.08, 0.1, 2, 1, "spatial"],
@@ -101,19 +101,21 @@ const ROWS: readonly Row[] = [
   ["cast_shock", "sfx", synth("shock_zap"), 0.4, 0.95, 1.08, 0.1, 2, 1, "spatial"],
   ["hit_shock", "sfx", synth("shock_crackle"), 0.45, 0.92, 1.1, 0.06, 2, 0, "spatial"],
   ["cast_earth", "sfx", synth("earth_rumble"), 0.5, 0.95, 1.05, 0.12, 2, 1, "spatial"],
-  ["hit_earth", "sfx", impact("impactWood_medium_000 impactWood_medium_001 impactWood_medium_002"), 0.5, 0.92, 1.05, 0.08, 2, 0, "spatial"],
+  ["hit_earth", "sfx", impact("wood-knock-1 wood-knock-2 wood-knock-3"), 0.5, 0.92, 1.05, 0.08, 2, 0, "spatial"],
   ["cast_poison", "sfx", synth("poison_bubble"), 0.4, 0.95, 1.1, 0.1, 2, 1, "spatial"],
   ["hit_poison", "sfx", synth("poison_splat"), 0.45, 0.92, 1.08, 0.08, 2, 0, "spatial"],
   ["cast_shadow", "sfx", synth("shadow_swell"), 0.45, 0.95, 1.05, 0.12, 2, 1, "spatial"],
   ["hit_shadow", "sfx", synth("shadow_hit"), 0.5, 0.92, 1.05, 0.08, 2, 0, "spatial"],
-  ["hit_crit_ping", "sfx", impact("impactMetal_medium_000 impactMetal_medium_001 impactMetal_medium_002"), 0.6, 1.25, 1.4, 0.08, 2, 1, "spatial"],
+  ["hit_crit_ping", "sfx", impact("crit-ping-1 crit-ping-2 crit-ping-3"), 0.6, 1.25, 1.4, 0.08, 2, 1, "spatial"],
   ["hit_explosion", "sfx", synth("explosion"), 0.7, 0.92, 1.02, 0.12, 2, 1, "spatial"],
-  ["card_deal", "ui", synth("card_deal"), 0.9, 0.97, 1.03, 0.3, 1, 1, ""],
+  ["cast_thunder", "sfx", custom("thunder-storm"), 0.4, 0.95, 1.05, 0.3, 2, 1, "spatial"],
+  ["cast_glacial", "sfx", custom("glacial-bloom"), 0.43, 0.97, 1.03, 0.3, 2, 1, "spatial"],
+  ["card_deal", "ui", custom("skill-card"), 0.33, 0.97, 1.03, 0.3, 1, 1, ""],
   ["forge_success", "ui", synth("forge_chime"), 0.7, 0.99, 1.01, 0.05, 2, 2, ""],
   ["forge_fail", "ui", synth("forge_fizzle"), 0.55, 0.99, 1.01, 0.05, 2, 2, ""],
   ["forge_reset", "ui", synth("forge_slide"), 0.65, 0.99, 1.01, 0.05, 2, 2, ""],
   ["forge_break", "ui", synth("forge_shatter"), 0.9, 0.99, 1.01, 0.05, 2, 2, ""],
-  ["forge_repair", "ui", ui("confirmation_003 confirmation_004"), 0.65, 0.99, 1.01, 0.05, 2, 2, ""],
+  ["forge_repair", "ui", ui("chime-1 chime-2"), 0.65, 0.99, 1.01, 0.05, 2, 2, ""],
 ];
 
 /** Every cue, in the order of the `R-31.14` table. */

@@ -98,10 +98,10 @@ describe("R-31.12 which cue a hit and a cast play", () => {
     pyre_cataclysm: ["cast_ultimate", "hit_explosion"],
     frost_shard: ["cast_frost", "hit_frost"],
     tide_lance: ["cast_frost", "hit_frost"],
-    glacial_bloom: ["cast_frost", "hit_frost"],
+    glacial_bloom: ["cast_glacial", "hit_frost"],
     deep_current: ["cast_frost", "hit_frost"],
     voltaic_arc: ["cast_shock", "hit_shock"],
-    thunderfall: ["cast_shock", "hit_shock"],
+    thunderfall: ["cast_thunder", "hit_shock"],
     root_network: ["cast_earth", "hit_earth"],
     creeping_blight: ["cast_poison", "hit_poison"],
     umbral_darts: ["cast_shadow", "hit_shadow"],
@@ -349,7 +349,7 @@ describe("R-31.11 locomotion cues", () => {
     expect(out).toEqual(["dash", "dash"]);
   });
 
-  it("R-31.11: plays a jump on leaving the ground climbing, and a landing on touching down, but not a step off a ledge", () => {
+  it("R-31.11: plays a landing on touching down, no sound for a jump, and none for a step off a ledge", () => {
     const loco = createLocomotion();
     const out: string[] = [];
     const cue = (c: string) => out.push(c);
@@ -357,7 +357,7 @@ describe("R-31.11 locomotion cues", () => {
     loco.update(0, 0.2, 0, false, FRAME, cue);
     loco.update(0, 0.5, 0, false, FRAME, cue);
     loco.update(0, 0, 0, true, FRAME, cue);
-    expect(out).toEqual(["jump", "land"]);
+    expect(out).toEqual(["land"]);
     const ledge = createLocomotion();
     const off: string[] = [];
     ledge.update(0, 3, 0, true, FRAME, (c) => off.push(c));

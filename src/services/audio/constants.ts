@@ -59,8 +59,6 @@ export const AUDIO_PAUSE_MUSIC_GAIN = 0.2;
 export const AUDIO_STEP_STRIDE_M = 2.2;
 /** `R-31.11` `AUDIO_DASH_SPEED_MPS`: a ground speed above this, newly reached, is a dash. */
 export const AUDIO_DASH_SPEED_MPS = 25;
-/** `R-31.11` `AUDIO_JUMP_RISE_MPS`: the climb rate that tells a jump from a step down. */
-export const AUDIO_JUMP_RISE_MPS = 2;
 /** `R-31.12` `AUDIO_HEAVY_HIT_AMOUNT`: a hit of at least this damage plays the heavy cue. */
 export const AUDIO_HEAVY_HIT_AMOUNT = 40;
 /** `R-31.13` `AUDIO_PRELOAD_CONCURRENCY`: files fetched at once after the unlock. */

@@ -373,7 +373,6 @@ describe("R-31.5 voice caps and priority eviction", () => {
       "cast_area",
       "cast_support",
       "dash",
-      "jump",
       "land",
       "step",
       "xp_pickup",
@@ -585,7 +584,7 @@ describe("R-31.13 preload", () => {
     const mixer = createMixer({
       createContext: () => ctx,
       loadFile: (path) =>
-        path.startsWith("ui/click_")
+        path.startsWith("ui/click-")
           ? Promise.reject(new Error("x"))
           : Promise.resolve(new ArrayBuffer(100)),
     });
