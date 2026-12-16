@@ -673,7 +673,7 @@ export function bootstrapSim(deps: SimDeps): World {
     // `R-1.4`/`R-1.12`: Classic starts in region 1 and its wave graph; Survival
     // starts in the endless arena's `WAVE_ACTIVE` and never leaves it. The start
     // region is the map's `regionOrder[0]`, its declaration site's own head.
-    // D-706: a defense run plays the cleared copy of that region (`vigilRegionKey`).
+    // D-713: a defense run plays the cleared copy of that region (`vigilRegionKey`).
     stage: createStageFsm(
       engineModeOf(config.mode),
       config.mode === "defense"

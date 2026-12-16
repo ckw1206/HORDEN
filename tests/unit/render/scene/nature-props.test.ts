@@ -216,7 +216,7 @@ describe("createNatureProps", () => {
     }
   });
 
-  it("D-706: the Vigil arena draws no prop inside its clearings, and every other prop as before", async () => {
+  it("D-713: the Vigil arena draws no prop inside its clearings, and every other prop as before", async () => {
     for (const mapId of [VERDANT, ASHEN]) {
       const { root, nature } = setup("/", fromDisk);
       nature.setMap(mapId);

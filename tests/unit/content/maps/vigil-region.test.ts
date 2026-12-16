@@ -1,5 +1,5 @@
 /**
- * D-706: a Vigil of Solenne run plays a cleared copy of its map's first region. No obstacle or
+ * D-713: a Vigil of Solenne run plays a cleared copy of its map's first region. No obstacle or
  * hazard stands centred within `DEFENSE.shrineClearM` of Solenne or `DEFENSE.gateClearM` of a lane
  * gate; the rest of the region, and every other mode's region, is as authored.
  */

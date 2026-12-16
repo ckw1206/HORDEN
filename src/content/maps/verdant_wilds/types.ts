@@ -348,7 +348,7 @@ export interface RegionDef {
   /** The blocking and step obstacles (`R-2.5`, `R-2.7`, `07` §5.6). */
   readonly obstacles: readonly ObstacleDef[];
   /**
-   * D-706: circles kept clear of props. Set only on a cleared copy of a region (the Vigil of
+   * D-713: circles kept clear of props. Set only on a cleared copy of a region (the Vigil of
    * Solenne arena), never authored: its obstacles and hazards centred inside one are already gone,
    * and render draws no prop instance centred inside one.
    */
@@ -388,7 +388,7 @@ export interface RegionDef {
   readonly portalFxId: string;
 }
 
-/** D-706: a circle of ground kept clear of props, metres. */
+/** D-713: a circle of ground kept clear of props, metres. */
 export interface Clearing {
   readonly x: number;
   readonly z: number;

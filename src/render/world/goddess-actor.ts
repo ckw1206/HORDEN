@@ -7,7 +7,7 @@
  * `render/models/recipes/goddess`. Her effects
  * follow the three-layer rule of the skill VFX: a ribbon for Dawnbolt (core), a ground ring for
  * Radiant Pulse and Starfall (shell), and the sanctuary ring and the dome (environment); the lane
- * gates are `./gate-portals` (D-706). All of them are additive shaders on a 3-stop Rim / Body / Hot Core ramp; there is
+ * gates are `./gate-portals` (D-713). All of them are additive shaders on a 3-stop Rim / Body / Hot Core ramp; there is
  * no dynamic light. Her range ring is the one ink-drawn mark: a dark ink stroke under ember dashes
  * at Dawnbolt's actual reach (`DefenseRenderView.boltRangeM`), alpha-blended so it reads as a line
  * on the ground. A counter in the snapshot's `defense` block steps on each event and the actor

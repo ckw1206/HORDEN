@@ -44,9 +44,9 @@ export const DEFENSE = {
   gateMaxM: 70,
   /** Scatter of a spawn around its gate, metres. */
   gateScatterM: 4,
-  /** D-706: no prop or obstacle stands within this of her, so her shrine reads clean. */
+  /** D-713: no prop or obstacle stands within this of her, so her shrine reads clean. */
   shrineClearM: 16,
-  /** D-706: nor within this of a gate, where its portal stands. */
+  /** D-713: nor within this of a gate, where its portal stands. */
   gateClearM: 7,
 } as const;
 

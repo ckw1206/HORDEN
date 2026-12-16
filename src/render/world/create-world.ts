@@ -4,7 +4,7 @@
  * It draws one region's floor, platforms, ramps, obstacles and walls (the entries of
  * `buildColliderSet`, one box each, with an ink outline hull), the hazard patches, the portal
  * and its charge ring, and the boss telegraph circles. A defense frame draws the cleared Vigil of
- * Solenne copy of region 1 (D-706) with Solenne, her floor, her field marks and the gate portals. The region follows the snapshot's
+ * Solenne copy of region 1 (D-713) with Solenne, her floor, her field marks and the gate portals. The region follows the snapshot's
  * `regionIndex`: a change tears the region's meshes down and builds the next region's, once,
  * never per frame. `update` allocates nothing. The shared body and outline materials belong to
  * the caller; everything else the world creates, it disposes.
@@ -136,7 +136,7 @@ export function createWorld(options: WorldOptions): World {
 
   let regionIndex = 0;
   let mapId = DEFAULT_MAP_ID;
-  // D-706: whether the region drawn is the cleared Vigil of Solenne copy.
+  // D-713: whether the region drawn is the cleared Vigil of Solenne copy.
   let vigil = false;
   let region: RegionDef = requireRegion(requireMap(mapId).regionOrder[0]!);
   let entries: readonly ColliderEntry[] = [];

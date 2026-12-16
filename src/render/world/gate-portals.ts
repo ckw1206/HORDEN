@@ -1,6 +1,6 @@
 /**
  * `render/world/gate-portals` — the portals at Vigil of Solenne's lane gates, where monsters come
- * in (D-706). L4, built headless.
+ * in (D-713). L4, built headless.
  *
  * One portal stands on each gate, wider than any boss, and all four share three instanced draws,
  * every one an additive shader on the 3-stop Rim / Body / Hot Core ramp of the skill VFX, with HDR

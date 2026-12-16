@@ -1,4 +1,4 @@
-// D-706: the Vigil of Solenne gate portals stand on the four lane gates, wider than any boss, in
+// D-713: the Vigil of Solenne gate portals stand on the four lane gates, wider than any boss, in
 // three instanced draws of additive shaders with no light; the open lanes burn brighter, the LOW
 // tier keeps fewer motes, and the portals hide outside a defense run.
 import { describe, expect, it } from "vitest";
