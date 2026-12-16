@@ -6,6 +6,7 @@
 import {
   BRANCHES,
   BRANCH_LEAD_CAP,
+  GODDESS,
   KINDLING,
   TIERS,
   TIER_COSTS,
@@ -22,7 +23,9 @@ export type DefenseCommand =
   /** `index` picks the offered vow at that position; `-1` declines the offer. */
   | { readonly kind: "vow"; readonly index: number }
   /** After round 20: bank the win, or stake it on the endless vigil. */
-  | { readonly kind: "kindle"; readonly endless: boolean };
+  | { readonly kind: "kindle"; readonly endless: boolean }
+  /** D-706: bring one fallen hero back for the next round. */
+  | { readonly kind: "revive" };
 
 export type CommandRefusal =
   | "wrongPhase"
@@ -32,7 +35,8 @@ export type CommandRefusal =
   | "kindlingLocked"
   | "kindlingFull"
   | "noOffer"
-  | "full";
+  | "full"
+  | "noneDown";
 
 /** Whether `branch`'s next tier may be bought; the reason when not. */
 export function buyRefusal(s: DefenseState, branch: BranchId): CommandRefusal | null {
@@ -58,6 +62,20 @@ export function kindlingRefusal(s: DefenseState): CommandRefusal | null {
   if (cost < 0) return "kindlingFull";
   if (s.devotion < cost) return "poor";
   if (s.goddessHp >= s.goddessMaxHp) return "full";
+  return null;
+}
+
+/** Devotion the next revive costs: it doubles with every revive bought; Grace tier 2 discounts it. */
+export function reviveCost(s: DefenseState): number {
+  const costs = GODDESS.reviveCosts;
+  const base = costs[Math.min(s.revivesBought, costs.length - 1)] ?? 0;
+  return Math.round(base * deriveStats(s).reviveMult);
+}
+
+export function reviveRefusal(s: DefenseState): CommandRefusal | null {
+  if (s.phase !== "PREP") return "wrongPhase";
+  if (s.down - s.revivePending <= 0) return "noneDown";
+  if (s.devotion < reviveCost(s)) return "poor";
   return null;
 }
 
@@ -119,6 +137,17 @@ const HANDLERS: Handlers = {
       }
     }
     s.vowOffer = [];
+    return null;
+  },
+  revive(s) {
+    const refusal = reviveRefusal(s);
+    if (refusal !== null) return refusal;
+    const cost = reviveCost(s);
+    s.devotion -= cost;
+    s.devotionSpent += cost;
+    s.revivesBought += 1;
+    // The defense system raises the hero on its next tick (it owns the world).
+    s.revivePending += 1;
     return null;
   },
   kindle(s, cmd) {

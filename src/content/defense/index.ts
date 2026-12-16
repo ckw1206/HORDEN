@@ -36,6 +36,8 @@ export const DEFENSE = {
   vowRounds: [5, 10, 15] as readonly number[],
   /** Seconds a monster must clear a round in for the Dawn Bonus is `parS(round)`. */
   dawnBonusDevotion: 0.15,
+  /** Monsters per round are the base plan times this (D-706: the base alone was too thin). */
+  countMult: 2,
   /** Hard cap on live enemies the mode keeps (R-11.14). */
   maxAlive: 250,
   /** Lane gate distance from the goddess is the arena half-extent minus this, metres. */
@@ -83,10 +85,11 @@ export const GODDESS = {
     tank_bulwark: 2,
     explosive_bloom: 2.5,
   } as Readonly<Record<DefenseArchetype, number>>,
-  /** A hero downed in the run is back at the shrine after base + perDeath, capped. */
-  reviveBaseS: 8,
-  revivePerDeathS: 2,
-  reviveCapS: 20,
+  /**
+   * A fallen hero stays down (D-706): the team brings them back at the altar in a prep for Devotion.
+   * The n-th revive of the run costs `reviveCosts[n]`, doubling; past the table, its last entry.
+   */
+  reviveCosts: [250, 500, 1000, 2000, 4000] as readonly number[],
 } as const;
 
 /** The objectives and enemy variants that give the vigil its variety (D-683). */
@@ -174,7 +177,8 @@ export const TREE = {
     /** Her own regeneration while a round runs, fraction of max health per second. */
     selfRegenPerS: [0.004, 0, 0.004, 0, 0],
     auraRegenPerS: [0.01, 0, 0, 0, 0],
-    reviveFasterPct: [0, 0.3, 0, 0, 0],
+    /** Tier 2: reviving a fallen hero costs this fraction less (D-706). */
+    reviveDiscountPct: [0, 0.3, 0, 0, 0],
     sanctuaryMult: [0, 0, 0, 2, 0],
     /** Tier 3: monsters in the sanctuary slow by this fraction. */
     sanctuarySlow: [0, 0, 0.0, 0, 0],
@@ -297,7 +301,7 @@ export function roundPlan(round: number, players = 1): RoundPlan {
   const scale = coopScale(players);
   const elite = DEFENSE.eliteRounds.includes(round) || (round > DEFENSE.rounds && round % 5 === 3);
   const boss = DEFENSE.bossRounds.includes(round) || (round > DEFENSE.rounds && round % 5 === 0);
-  const raw = 10 + 4 * round + (boss ? 6 : 0);
+  const raw = (10 + 4 * round + (boss ? 6 : 0)) * DEFENSE.countMult;
   const count = Math.min(DEFENSE.maxAlive - 20, Math.round(raw * scale.count));
   return {
     round,

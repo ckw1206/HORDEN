@@ -43,6 +43,10 @@ function view(patch: Partial<DefenseRenderView> = {}): DefenseRenderView {
     lanesMask: 0b0111,
     marks: new Float32Array(64),
     markCount: 0,
+    watching: -1,
+    watchX: 0,
+    watchY: 0,
+    watchZ: 0,
     ...patch,
   };
 }

@@ -6,7 +6,12 @@
 import { describe, expect, it } from "vitest";
 import { loadRunContent, createRunSim } from "@/app/run/create-run-sim";
 import { stepSimulation } from "@/sim";
-import { DEFENSE, defenseBosses } from "@/content/defense";
+import { DEFENSE, GODDESS, defenseBosses } from "@/content/defense";
+import { buildDefenseView } from "@/app/run/defense-view";
+import { applyDefenseCommand } from "@/sim/defense";
+import { playerHandleOf } from "@/sim/player";
+import { queueStatusDamage } from "@/sim/systems/status-effect-system";
+import type { EntityHandle } from "@/core/ids";
 import { bossEncountersFor } from "@/sim/boss";
 import { defenseHash } from "@/sim/defense/state";
 import { enemiesAlive } from "@/sim/spawn/spawn-drain";
@@ -26,6 +31,32 @@ function boot(seed: number) {
     { runSeed: seed, mode: "defense", creatureId: "emberling", difficulty: "Normal" },
     loadRunContent(),
   );
+}
+
+function bootCoop(seed: number) {
+  return createRunSim(
+    {
+      runSeed: seed,
+      mode: "defense",
+      creatureId: "emberling",
+      difficulty: "Normal",
+      playerCount: 2,
+    },
+    loadRunContent(),
+  );
+}
+
+/** Player `k`'s entity handle. */
+function heroHandle(sim: ReturnType<typeof boot>, k: number): EntityHandle {
+  const lead = playerHandleOf(sim.world)!;
+  return (k === 0 ? lead : sim.world.progression.coPlayers[k - 1]!.handle) as EntityHandle;
+}
+
+function health(sim: ReturnType<typeof boot>, k: number) {
+  const store = sim.world.stores.byName.get("Health") as {
+    peek(h: number): { health: number; maxHealth: number } | undefined;
+  };
+  return store.peek(heroHandle(sim, k))!;
 }
 
 function run(sim: ReturnType<typeof boot>, ticks: number): void {
@@ -95,29 +126,50 @@ describe("defense run", () => {
     expect(sim.world.run.outcome).toBe("lost");
   });
 
-  it("does not end the run when the hero falls: the hero returns to the shrine", () => {
+  it("ends the run when the solo hero falls through a real hit (D-706)", () => {
     const sim = boot(41);
     run(sim, 200);
-    // Drive the hero's health to zero through the store, as a lethal hit would.
-    const health = sim.world.stores.byName.get("Health") as {
-      peek(h: number): { health: number } | undefined;
-    };
-    const player = sim.world.stores.byName.get("Player") as {
-      forEachRow(fn: (i: number) => void): void;
-    };
-    let handle = -1;
-    player.forEachRow((i) => {
-      handle = i;
-    });
-    health.peek(handle)!.health = 0;
+    queueStatusDamage(sim.world, heroHandle(sim, 0), 1e7, "Physical", true);
     run(sim, 3);
     expect(sim.defense!.heroDeaths).toBe(1);
-    expect(sim.defense!.heroDownUntil).toBeGreaterThan(sim.world.tick);
+    expect(sim.world.run.phase).toBe("RUN_RESULTS");
+    expect(sim.world.run.outcome).toBe("lost");
+  });
+
+  it("co-op: a fallen hero stays down and watches a teammate until a revive is bought (D-706)", () => {
+    const sim = bootCoop(42);
+    run(sim, 200);
+    queueStatusDamage(sim.world, heroHandle(sim, 0), 1e7, "Physical", true);
+    run(sim, 3);
+    const d = sim.defense!;
+    expect(d.down).toBe(1);
     expect(sim.world.run.phase).toBe("RUN_ACTIVE");
-    run(sim, 20 * 60);
-    expect(sim.defense!.heroDownUntil).toBe(-1);
-    expect(health.peek(handle)!.health).toBeGreaterThan(1);
+    expect(buildDefenseView(sim)!.watching).toBe(2);
+    expect(buildDefenseView(sim)!.fallen).toBe(1);
+    // A teammate standing beside the fallen hero does not raise them in this mode.
+    run(sim, 6 * 60);
+    expect(d.down).toBe(1);
+    d.devotion = 1000;
+    expect(applyDefenseCommand(d, { kind: "revive" })).toBeNull();
+    run(sim, 2);
+    expect(d.down).toBe(0);
+    expect(buildDefenseView(sim)!.watching).toBe(0);
+    expect(health(sim, 0).health).toBe(health(sim, 0).maxHealth);
+    expect(d.devotion).toBe(1000 - GODDESS.reviveCosts[0]!);
+  });
+
+  it("co-op: the run is lost when the last hero up falls (D-706)", () => {
+    const sim = bootCoop(43);
+    run(sim, 200);
+    queueStatusDamage(sim.world, heroHandle(sim, 1), 1e7, "Physical", true);
+    run(sim, 3);
+    expect(sim.defense!.down).toBe(1);
     expect(sim.world.run.phase).toBe("RUN_ACTIVE");
+    queueStatusDamage(sim.world, heroHandle(sim, 0), 1e7, "Physical", true);
+    run(sim, 3);
+    expect(sim.world.run.phase).toBe("RUN_RESULTS");
+    expect(sim.world.run.outcome).toBe("lost");
+    expect(sim.defense!.heroDeaths).toBe(2);
   });
 
   it("monsters that reach the hero hurt him (D-683)", () => {

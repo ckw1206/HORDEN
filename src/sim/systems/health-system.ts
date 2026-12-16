@@ -62,7 +62,8 @@ export function stepHealth(sim: Sim, dt: number): void {
   const store = healthStoreFor(world);
   const nowTick = world.tick;
   stepPlayerUpgradeEffects(sim, dt);
-  stepCoopRevive(sim);
+  // D-706: in a defense run a fallen hero comes back only by a revive bought at the altar.
+  if (sim.defense === undefined) stepCoopRevive(sim);
   store.forEachAscending((handle, record) => {
     // R-7.6: a DYING (or invulnerable) entity stops acting — it is excluded
     // from the acting pass, so its regen does not run.

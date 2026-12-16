@@ -3,9 +3,9 @@
  *
  * Top-centre: Solenne's health and ward, the current round and what is left of it, Devotion. During the
  * prep (and once the final round is cleared) the Altar of Devotion opens on the right: four branches to buy
- * tiers of, the Kindling Draught, a Vow when one is offered, and Begin round. Every action is the
- * bridge's `defense` command, never UI-side state. Keys 1-4 buy, 5 drinks, 6-8 swear a vow, 9
- * declines, Enter starts the round, so it plays under pointer lock; the buttons answer a pointer.
+ * tiers of, the Kindling Draught, a Vow when one is offered, a revive while a hero is down (D-706),
+ * and Begin round. Every action is the bridge's `defense` command, never UI-side state. Keys 1-4 buy,
+ * 5 drinks, 6-8 swear a vow, 9 declines, 0 revives, Enter starts the round, so it plays under pointer lock; the buttons answer a pointer.
  */
 
 import { useEffect } from "react";
@@ -27,6 +27,7 @@ export function altarCommandForKey(code: string, view: DefenseUiView): DefenseUi
   if (view.phase === "PREP") {
     if (branch >= 0) return { kind: "buy", branch };
     if (code === "Digit5") return { kind: "kindling" };
+    if (code === "Digit0" && view.fallen > 0) return { kind: "revive" };
     if (code === "Enter" || code === "NumpadEnter") return { kind: "skipPrep" };
     const vow = (VOW_KEYS as readonly string[]).indexOf(code);
     if (vow >= 0 && view.vowOffer.length > 0) return { kind: "vow", index: vow };
@@ -129,9 +130,9 @@ export function GoddessBar({ view, t }: { view: DefenseUiView; t: DefenseStrings
           {fill(t.braziers, { n: view.braziersLit })}
         </div>
       ) : null}
-      {view.heroDownSeconds > 0 ? (
+      {view.watching > 0 ? (
         <div className="hz-def-down" role="status" data-testid="hero-down">
-          {fill(t.heroDown, { s: view.heroDownSeconds })}
+          {fill(t.heroDown, { n: view.watching })}
         </div>
       ) : null}
     </div>
@@ -243,6 +244,20 @@ export function AltarPanel({
           {view.kindlingCost < 0 ? t.maxed : fill(t.cost, { n: view.kindlingCost })}
         </span>
       </button>
+      {view.fallen > 0 ? (
+        <button
+          type="button"
+          className="hz-branch hz-kindling"
+          disabled={!view.canRevive}
+          onClick={() => send({ kind: "revive" })}
+          data-testid="revive"
+        >
+          <span className="hz-altar-key">0</span>
+          <b>{t.revive}</b>
+          <span className="hz-branch-desc">{fill(t.reviveHint, { n: view.fallen })}</span>
+          <span className="hz-branch-cost">{fill(t.cost, { n: view.reviveCost })}</span>
+        </button>
+      ) : null}
       <button
         type="button"
         className="hz-altar-go"
