@@ -81,13 +81,13 @@ function withPropObstacles(region: RegionDef): RegionDef {
   return built;
 }
 
-/** D-706: the suffix of the key that names a region's Vigil of Solenne arena. */
+/** D-713: the suffix of the key that names a region's Vigil of Solenne arena. */
 const VIGIL_SUFFIX = "#vigil";
 const vigilRegions = new WeakMap<RegionDef, RegionDef>();
 const vigilByKey = new Map<string, RegionDef>();
 
 /**
- * D-706: the key {@link requireRegion} resolves to the Vigil of Solenne arena of `mapId`: its first
+ * D-713: the key {@link requireRegion} resolves to the Vigil of Solenne arena of `mapId`: its first
  * region with the ground round Solenne and round each lane gate cleared. The record keeps the
  * region's own id, so everything keyed by region id (its name, its ground) reads as before.
  */
@@ -121,7 +121,7 @@ function vigilRegion(region: RegionDef): RegionDef {
   return built;
 }
 
-/** D-706: whether `(x, z)` lies inside one of `clearings`. */
+/** D-713: whether `(x, z)` lies inside one of `clearings`. */
 export function inClearing(clearings: RegionDef["clearings"], x: number, z: number): boolean {
   if (clearings === undefined) return false;
   for (let i = 0; i < clearings.length; i += 1) {

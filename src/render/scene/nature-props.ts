@@ -288,7 +288,7 @@ export function createNatureProps(
       }
     }
     const slots = new Map<string, number>();
-    // D-706: a cleared copy keeps only the obstacles its clearings left standing.
+    // D-713: a cleared copy keeps only the obstacles its clearings left standing.
     const standing = new Set(region.obstacles.map((o) => o.id));
     const obstacles = authored.obstacles.filter((o) => standing.has(o.id));
     const boxes = new Map(obstacles.map((o) => [o.id, o.aabb]));
@@ -322,7 +322,7 @@ export function createNatureProps(
       );
     }
     for (const kind of set.kinds.values()) {
-      // The scatter instances inside a clearing are left out (D-706); the rest pack to the front.
+      // The scatter instances inside a clearing are left out (D-713); the rest pack to the front.
       const dst = kind.body.instanceMatrix.array as Float32Array;
       let used = 0;
       const total = kind.kept + (slots.get(idOf(set, kind)) ?? 0);

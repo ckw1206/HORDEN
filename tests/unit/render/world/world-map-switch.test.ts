@@ -34,7 +34,7 @@ describe("render world: the map a frame names", () => {
     expect(world.region.id).toBe("region_ashen_foothills");
   });
 
-  it("D-706: a defense frame draws the cleared Vigil arena, and the arena comes back after it", () => {
+  it("D-713: a defense frame draws the cleared Vigil arena, and the arena comes back after it", () => {
     const { world } = makeWorld();
     const authored = world.entries.length;
     const defense: DefenseRenderView = {
