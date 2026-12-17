@@ -56,6 +56,10 @@ export interface ArmoryActions {
   readonly onSalvage: (uid: number, confirm: boolean) => void;
   readonly onConfirmSalvage: (uid: number) => void;
   readonly onCancelSalvage: () => void;
+  /** `08` §16.2 — batch salvage: opens its confirm dialog, then salvages `uids`. */
+  readonly onBatchSalvage?: () => void;
+  readonly onConfirmBatchSalvage?: (uids: readonly number[]) => void;
+  readonly onCancelBatchSalvage?: () => void;
   /** `R-23.40` — socket a glyph in weapon `itemUid`, or take it out with `null`. */
   readonly onSocketGlyph?: (glyphUid: number, itemUid: number | null) => void;
   readonly onFuseGlyph?: (glyphUid: number) => void;
@@ -524,6 +528,29 @@ export function ArmoryTabView({
             <p className="hz-armory-note" data-testid="armory-note">
               {t.sortNote}
             </p>
+            <div className="hz-armory-batch">
+              <Action
+                id="batch-salvage"
+                action={view.batch}
+                pending={pending}
+                variant="danger"
+                onClick={() => actions.onBatchSalvage?.()}
+              />
+              <p className="hz-armory-note" data-testid="armory-batch-note">
+                {t.batchNote}
+              </p>
+            </div>
+            {view.batch.confirmMessage === null ? null : (
+              <Confirm
+                title={t.batchTitle}
+                message={view.batch.confirmMessage}
+                safeLabel={t.batchKeep}
+                confirmLabel={t.confirmSalvage}
+                onSafe={() => actions.onCancelBatchSalvage?.()}
+                onConfirm={() => actions.onConfirmBatchSalvage?.(view.batch.uids)}
+                testId="armory-batch-confirm"
+              />
+            )}
           </div>
         </section>
         <section className="hz-window hz-armory-cardwin" aria-label={t.heading}>
@@ -787,6 +814,9 @@ export function Armory({
           confirm ? state.askSalvage() : void commit(() => state.salvage(uid)),
         onConfirmSalvage: (uid) => void commit(() => state.salvage(uid)),
         onCancelSalvage: state.cancelSalvage,
+        onBatchSalvage: state.askBatchSalvage,
+        onConfirmBatchSalvage: (uids) => void commit(() => state.salvageBatch(uids)),
+        onCancelBatchSalvage: state.cancelBatchSalvage,
         onSocketGlyph: (glyphUid, itemUid) =>
           void commit(() => state.socketGlyph(glyphUid, itemUid)),
         onFuseGlyph: (glyphUid) => void commit(() => state.fuseGlyph(glyphUid)),
