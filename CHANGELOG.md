@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/ckw1206/HORDEN/compare/horden-v0.3.1...horden-v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **defense:** clear the ground round Solenne and stand a portal on each gate ([bc76d37](https://github.com/ckw1206/HORDEN/commit/bc76d37253f3cc1f522094d6ded37f411a0902c9))
+
 ## [0.3.1](https://github.com/ckw1206/HORDEN/compare/horden-v0.3.0...horden-v0.3.1) (2026-12-14)
 
 
